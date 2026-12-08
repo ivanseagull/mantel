@@ -17,7 +17,9 @@ pub enum CommandEvent {
         exit: Option<i32>,
         duration: Duration,
     },
+    CommandLine(String),
     DirectoryChanged(PathBuf),
+    HostChanged(String),
     TitleChanged(String),
 }
 
@@ -26,7 +28,9 @@ pub enum CommandEvent {
 pub struct Lifecycle {
     scanner: OscScanner,
     running: Option<Instant>,
+    command_line: Option<String>,
     directory: Option<PathBuf>,
+    host: Option<String>,
     title: Option<String>,
 }
 
@@ -48,8 +52,17 @@ impl Lifecycle {
         self.running.map(|since| since.elapsed())
     }
 
+    /// The command the shell is about to run, when its integration reports one.
+    pub fn command_line(&self) -> Option<&str> {
+        self.command_line.as_deref()
+    }
+
     pub fn directory(&self) -> Option<&Path> {
         self.directory.as_deref()
+    }
+
+    pub fn host(&self) -> Option<&str> {
+        self.host.as_deref()
     }
 
     pub fn title(&self) -> Option<&str> {
@@ -65,6 +78,10 @@ impl Lifecycle {
             Mark::CommandEnd(exit) => self.finish(exit),
             // A fresh prompt means the shell is back even if nothing reported a code.
             Mark::PromptStart => self.finish(None),
+            Mark::CommandLine(line) => {
+                self.command_line = Some(line.clone());
+                Some(CommandEvent::CommandLine(line))
+            }
             Mark::Directory(path) => {
                 // OSC 7 comes with every prompt, so only real moves are events.
                 (self.directory.as_deref() != Some(path.as_path())).then(|| {
@@ -72,6 +89,10 @@ impl Lifecycle {
                     CommandEvent::DirectoryChanged(path)
                 })
             }
+            Mark::Host(host) => (self.host.as_deref() != Some(host.as_str())).then(|| {
+                self.host = Some(host.clone());
+                CommandEvent::HostChanged(host)
+            }),
             Mark::Title(title) => (self.title.as_deref() != Some(title.as_str())).then(|| {
                 self.title = Some(title.clone());
                 CommandEvent::TitleChanged(title)
@@ -94,7 +115,9 @@ enum Mark {
     PromptStart,
     OutputStart,
     CommandEnd(Option<i32>),
+    CommandLine(String),
     Directory(PathBuf),
+    Host(String),
     Title(String),
 }
 
@@ -175,8 +198,10 @@ fn parse_mark(payload: &[u8]) -> Option<Mark> {
     let (code, value) = std::str::from_utf8(payload).ok()?.split_once(';')?;
 
     match code {
-        "133" => parse_prompt_mark(value),
+        // VS Code mirrors the OSC 133 marks under a number of its own.
+        "133" | "633" => parse_prompt_mark(value),
         "7" => parse_directory(value).map(Mark::Directory),
+        "1337" => parse_iterm_mark(value),
         "0" | "2" => Some(Mark::Title(value.to_owned())),
         _ => None,
     }
@@ -186,12 +211,26 @@ fn parse_prompt_mark(value: &str) -> Option<Mark> {
     // Marks carry trailing key=value fields that mean nothing to us.
     let (kind, fields) = value.split_once(';').unwrap_or((value, ""));
 
+    let first = fields.split(';').next().unwrap_or_default();
+
     match kind {
         "A" => Some(Mark::PromptStart),
         "C" => Some(Mark::OutputStart),
-        "D" => Some(Mark::CommandEnd(
-            fields.split(';').next().and_then(|exit| exit.parse().ok()),
-        )),
+        "D" => Some(Mark::CommandEnd(first.parse().ok())),
+        // E is the one thing OSC 133 has no mark for, the command line itself.
+        "E" => Some(Mark::CommandLine(decode(first, "\\x"))),
+        _ => None,
+    }
+}
+
+// iTerm2 reports the directory and the host through its own sequence, so an
+// integration a person already installed needs no plugin of ours.
+fn parse_iterm_mark(value: &str) -> Option<Mark> {
+    let (key, value) = value.split_once('=')?;
+
+    match key {
+        "CurrentDir" => Some(Mark::Directory(PathBuf::from(value))),
+        "RemoteHost" => Some(Mark::Host(value.to_owned())),
         _ => None,
     }
 }
@@ -203,24 +242,26 @@ fn parse_directory(value: &str) -> Option<PathBuf> {
         None => value.starts_with('/').then_some(value)?,
     };
 
-    Some(PathBuf::from(decode_percent(path)))
+    Some(PathBuf::from(decode(path, "%")))
 }
 
-fn decode_percent(text: &str) -> String {
+// Percent encoding in a file url and the \\xHH escapes in a command line differ
+// only in the prefix that introduces a byte.
+fn decode(text: &str, prefix: &str) -> String {
     let bytes = text.as_bytes();
     let mut decoded = Vec::with_capacity(bytes.len());
     let mut index = 0;
 
     while index < bytes.len() {
-        let escaped = match bytes[index..] {
-            [b'%', high, low, ..] => from_hex(high, low),
+        let escaped = match bytes[index..].strip_prefix(prefix.as_bytes()) {
+            Some(&[high, low, ..]) => from_hex(high, low),
             _ => None,
         };
 
         match escaped {
             Some(byte) => {
                 decoded.push(byte);
-                index += 3;
+                index += prefix.len() + 2;
             }
             None => {
                 decoded.push(bytes[index]);
@@ -349,6 +390,60 @@ mod tests {
     }
 
     #[test]
+    fn a_command_line_comes_from_the_vs_code_mark() {
+        let mut lifecycle = Lifecycle::new();
+
+        let events = lifecycle.feed(b"\x1b]633;E;cargo test;7f3a\x07");
+
+        assert_eq!(events, [CommandEvent::CommandLine("cargo test".to_owned())]);
+        assert_eq!(lifecycle.command_line(), Some("cargo test"));
+    }
+
+    #[test]
+    fn escaped_separators_in_a_command_line_are_decoded() {
+        let mut lifecycle = Lifecycle::new();
+
+        lifecycle.feed(b"\x1b]633;E;echo a\\x3bb\x07");
+
+        assert_eq!(lifecycle.command_line(), Some("echo a;b"));
+    }
+
+    #[test]
+    fn vs_code_marks_run_the_same_lifecycle() {
+        let mut lifecycle = Lifecycle::new();
+
+        assert_eq!(lifecycle.feed(b"\x1b]633;C\x07"), [CommandEvent::Started]);
+        assert!(matches!(
+            lifecycle.feed(b"\x1b]633;D;2\x07").as_slice(),
+            [CommandEvent::Finished { exit: Some(2), .. }]
+        ));
+    }
+
+    #[test]
+    fn the_directory_comes_from_the_iterm_mark() {
+        let mut lifecycle = Lifecycle::new();
+
+        let events = lifecycle.feed(b"\x1b]1337;CurrentDir=/Users/ivan/Projects\x07");
+
+        assert_eq!(
+            events,
+            [CommandEvent::DirectoryChanged(PathBuf::from(
+                "/Users/ivan/Projects"
+            ))]
+        );
+    }
+
+    #[test]
+    fn the_host_comes_from_the_iterm_mark() {
+        let mut lifecycle = Lifecycle::new();
+
+        let events = lifecycle.feed(b"\x1b]1337;RemoteHost=ivan@prod\x07");
+
+        assert_eq!(events, [CommandEvent::HostChanged("ivan@prod".to_owned())]);
+        assert_eq!(lifecycle.host(), Some("ivan@prod"));
+    }
+
+    #[test]
     fn a_mark_split_across_reads_still_arrives() {
         let mut lifecycle = Lifecycle::new();
 
@@ -362,7 +457,9 @@ mod tests {
     fn other_sequences_are_left_alone() {
         let mut lifecycle = Lifecycle::new();
 
-        let events = lifecycle.feed(b"\x1b[31mred\x1b[0m\x1b]4;1;rgb:ff/00/00\x07\x1b]11;?\x07");
+        let events = lifecycle.feed(
+            b"\x1b[31mred\x1b[0m\x1b]4;1;rgb:ff/00/00\x07\x1b]11;?\x07\x1b]1337;File=:abc\x07",
+        );
 
         assert!(events.is_empty());
     }

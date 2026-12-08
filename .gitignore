@@ -1,0 +1,9 @@
+target/
+
+# Xcode leaves per-user state and build products next to the project.
+DerivedData/
+build/
+xcuserdata/
+*.xcuserstate
+
+.DS_Store

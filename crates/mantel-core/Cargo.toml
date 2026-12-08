@@ -10,3 +10,6 @@ publish = false
 alacritty_terminal.workspace = true
 portable-pty.workspace = true
 thiserror.workspace = true
+
+[dev-dependencies]
+libc.workspace = true

@@ -196,6 +196,7 @@ name = "mantel-core"
 version = "0.1.0"
 dependencies = [
  "alacritty_terminal",
+ "libc",
  "portable-pty",
  "thiserror 2.0.21",
 ]

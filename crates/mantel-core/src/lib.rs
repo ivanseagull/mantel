@@ -2,10 +2,12 @@
 
 mod grid;
 mod lifecycle;
+mod screen;
 mod session;
 
 pub use grid::TerminalGrid;
 pub use lifecycle::{CommandEvent, Lifecycle};
+pub use screen::{Color, Cursor, Row, Screen, Span, Style};
 pub use session::{PtySession, SessionError};
 
 use std::sync::atomic::{AtomicU64, Ordering};

@@ -9,6 +9,7 @@ use alacritty_terminal::term::cell::{Cell, Flags};
 use alacritty_terminal::vte::ansi::Processor;
 
 use crate::GridSize;
+use crate::screen::{self, Screen};
 
 pub struct TerminalGrid {
     term: Term<VoidListener>,
@@ -26,6 +27,12 @@ impl TerminalGrid {
     /// Interprets pty output, escape sequences included.
     pub fn feed(&mut self, bytes: &[u8]) {
         self.parser.advance(&mut self.term, bytes);
+    }
+
+    /// The visible screen as it stands, blank rows and all, which is what a
+    /// full screen application needs.
+    pub fn screen(&self) -> Screen {
+        screen::capture(&self.term)
     }
 
     pub fn resize(&mut self, size: GridSize) {

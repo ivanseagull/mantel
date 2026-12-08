@@ -7,5 +7,6 @@ repository.workspace = true
 publish = false
 
 [dependencies]
+alacritty_terminal.workspace = true
 portable-pty.workspace = true
 thiserror.workspace = true

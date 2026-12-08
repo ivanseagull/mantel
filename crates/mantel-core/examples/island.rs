@@ -7,7 +7,7 @@ use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::thread;
 use std::time::Duration;
 
-use mantel_core::{CommandEvent, GridSize, Lifecycle, PtySession, TerminalGrid};
+use mantel_core::{Color, CommandEvent, GridSize, Lifecycle, PtySession, Span, TerminalGrid};
 
 const COLS: u16 = 76;
 const ROWS: u16 = 14;
@@ -33,10 +33,12 @@ fn main() {
     }
 
     let typed = read_keys();
+    let mut changed = true;
 
     loop {
         match session.output().recv_timeout(FRAME) {
             Ok(chunk) => {
+                changed = true;
                 grid.feed(&chunk);
                 for event in lifecycle.feed(&chunk) {
                     if let CommandEvent::Finished { exit, duration } = event {
@@ -55,7 +57,10 @@ fn main() {
             }
         }
 
-        draw(&grid, &lifecycle, last, hosted);
+        if changed || lifecycle.running_for().is_some() {
+            draw(&grid, &lifecycle, last, hosted);
+            changed = false;
+        }
     }
 
     if hosted {
@@ -79,16 +84,66 @@ fn draw(
 
     frame.push_str(&format!("\x1b[K  {}\r\n", pill(lifecycle, last)));
     frame.push_str(&format!("\x1b[K  {}\r\n", "─".repeat(COLS as usize)));
-    for line in grid.tail(ROWS as usize) {
-        frame.push_str(&format!("\x1b[K  {line}\r\n"));
+
+    let screen = grid.screen();
+    for row in &screen.rows {
+        frame.push_str("  ");
+        for span in &row.spans {
+            frame.push_str(&paint(span));
+            frame.push_str(&span.text);
+        }
+        frame.push_str("\x1b[0m\x1b[K\r\n");
     }
+
     if hosted {
         frame.push_str("\x1b[J");
+        // Two header rows above and two columns of padding to the left.
+        match screen.cursor {
+            Some(cursor) => frame.push_str(&format!(
+                "\x1b[{};{}H\x1b[?25h",
+                cursor.row + 3,
+                cursor.column + 3
+            )),
+            None => frame.push_str("\x1b[?25l"),
+        }
     }
 
     let mut out = stdout().lock();
     let _ = out.write_all(frame.as_bytes());
     let _ = out.flush();
+}
+
+// The preview is itself a terminal, so a span goes back out as the escape
+// sequence it came from.
+fn paint(span: &Span) -> String {
+    let mut codes = vec!["0".to_owned()];
+
+    for (set, code) in [
+        (span.style.bold, "1"),
+        (span.style.dim, "2"),
+        (span.style.italic, "3"),
+        (span.style.underline, "4"),
+        (span.style.inverse, "7"),
+        (span.style.hidden, "8"),
+        (span.style.strikeout, "9"),
+    ] {
+        if set {
+            codes.push(code.to_owned());
+        }
+    }
+
+    codes.extend(ink(span.foreground, 38));
+    codes.extend(ink(span.background, 48));
+
+    format!("\x1b[{}m", codes.join(";"))
+}
+
+fn ink(color: Color, layer: u8) -> Option<String> {
+    match color {
+        Color::Default => None,
+        Color::Indexed(index) => Some(format!("{layer};5;{index}")),
+        Color::Rgb { red, green, blue } => Some(format!("{layer};2;{red};{green};{blue}")),
+    }
 }
 
 fn pill(lifecycle: &Lifecycle, last: Option<(Option<i32>, Duration)>) -> String {

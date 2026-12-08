@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Builds the app bundle: the core first, then the Swift around it.
+set -euo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+profile="${1:-debug}"
+bundle="$root/build/Mantel.app"
+
+"$root/scripts/build-core.sh" "$profile"
+
+rm -rf "$bundle"
+mkdir -p "$bundle/Contents/MacOS"
+cp "$root/app/Info.plist" "$bundle/Contents/Info.plist"
+
+# The generated bridge compiles into the app rather than into a module of its own.
+swiftc \
+  -module-name Mantel \
+  -parse-as-library \
+  -I "$root/app/Generated" \
+  -Xcc -fmodule-map-file="$root/app/Generated/mantel_ffi.modulemap" \
+  "$root/app/Generated/mantel_ffi.swift" \
+  "$root"/app/Sources/Mantel/*.swift \
+  -L "$root/target/$profile" -lmantel_ffi \
+  -o "$bundle/Contents/MacOS/Mantel"
+
+echo "built $bundle"

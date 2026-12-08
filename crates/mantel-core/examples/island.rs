@@ -3,11 +3,11 @@
 
 use std::io::{Read, Write, stdin, stdout};
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
+use std::sync::mpsc::{self, Receiver};
 use std::thread;
 use std::time::Duration;
 
-use mantel_core::{Color, CommandEvent, GridSize, Lifecycle, PtySession, Span, TerminalGrid};
+use mantel_core::{Color, CommandEvent, GridSize, Lifecycle, Span, Terminal};
 
 const COLS: u16 = 76;
 const ROWS: u16 = 14;
@@ -15,14 +15,12 @@ const FRAME: Duration = Duration::from_millis(33);
 
 fn main() {
     let size = GridSize::new(COLS, ROWS).expect("a valid island");
-    let mut session = PtySession::spawn(size).expect("the login shell starts");
-    let mut grid = TerminalGrid::new(size);
-    let mut lifecycle = Lifecycle::new();
+    let mut terminal = Terminal::open(size).expect("the login shell starts");
     let mut last: Option<(Option<i32>, Duration)> = None;
 
     // The plugin is not in anyone's zshrc yet, so the preview loads it itself.
     let start = format!("source \"{}\"\nclear\n", plugin().display());
-    session
+    terminal
         .write(start.as_bytes())
         .expect("the pty takes input");
 
@@ -33,33 +31,26 @@ fn main() {
     }
 
     let typed = read_keys();
-    let mut changed = true;
+    let mut drawn = u64::MAX;
 
-    loop {
-        match session.output().recv_timeout(FRAME) {
-            Ok(chunk) => {
-                changed = true;
-                grid.feed(&chunk);
-                for event in lifecycle.feed(&chunk) {
-                    if let CommandEvent::Finished { exit, duration } = event {
-                        last = Some((exit, duration));
-                    }
-                }
+    // The terminal stops once its shell exits, and so does the preview.
+    while terminal.is_alive() {
+        for event in terminal.poll(FRAME) {
+            if let CommandEvent::Finished { exit, duration } = event {
+                last = Some((exit, duration));
             }
-            Err(RecvTimeoutError::Timeout) => {}
-            // The channel closes when the shell exits, and so does the preview.
-            Err(RecvTimeoutError::Disconnected) => break,
         }
 
         while let Ok(keys) = typed.try_recv() {
-            if session.write(&keys).is_err() {
+            if terminal.write(&keys).is_err() {
                 break;
             }
         }
 
-        if changed || lifecycle.running_for().is_some() {
-            draw(&grid, &lifecycle, last, hosted);
-            changed = false;
+        let running = terminal.status().running_for().is_some();
+        if drawn != terminal.revision() || running {
+            draw(&terminal, last, hosted);
+            drawn = terminal.revision();
         }
     }
 
@@ -71,12 +62,8 @@ fn main() {
     }
 }
 
-fn draw(
-    grid: &TerminalGrid,
-    lifecycle: &Lifecycle,
-    last: Option<(Option<i32>, Duration)>,
-    hosted: bool,
-) {
+fn draw(terminal: &Terminal, last: Option<(Option<i32>, Duration)>, hosted: bool) {
+    let lifecycle = terminal.status();
     let mut frame = String::new();
     if hosted {
         frame.push_str("\x1b[H");
@@ -85,7 +72,7 @@ fn draw(
     frame.push_str(&format!("\x1b[K  {}\r\n", pill(lifecycle, last)));
     frame.push_str(&format!("\x1b[K  {}\r\n", "─".repeat(COLS as usize)));
 
-    let screen = grid.screen();
+    let screen = terminal.screen();
     for row in &screen.rows {
         frame.push_str("  ");
         for span in &row.spans {

@@ -36,6 +36,23 @@ _mantel_encode() {
   done
 }
 
+# A command line can hold the separator, a backslash or a newline, and all
+# three leave as \xHH, the way VS Code writes them. Everything above ascii
+# stays as it is, so a command in any language arrives whole.
+_mantel_escape() {
+  emulate -L zsh -o no_multibyte
+  local text=$1 index byte hex
+  REPLY=
+
+  for (( index = 1; index <= ${#text}; index++ )); do
+    byte=$text[index]
+    case $byte in
+      (';'|'\'|[$'\001'-$'\037']|$'\177') printf -v hex '\\x%02X' "'$byte"; REPLY+=$hex ;;
+      (*) REPLY+=$byte ;;
+    esac
+  done
+}
+
 _mantel_report_directory() {
   _mantel_encode $PWD
   printf '\e]7;file://%s%s\a' $HOST $REPLY
@@ -43,6 +60,10 @@ _mantel_report_directory() {
 
 _mantel_preexec() {
   typeset -g _mantel_running=1
+  # The line as it was typed, before aliases are expanded into something the
+  # person never wrote.
+  _mantel_escape $1
+  _mantel_mark "633;E;$REPLY"
   _mantel_mark '133;C'
 }
 

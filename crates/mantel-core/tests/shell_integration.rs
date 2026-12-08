@@ -70,6 +70,23 @@ fn a_failing_command_reports_its_code() {
 }
 
 #[test]
+fn the_command_line_arrives() {
+    let events = run("echo hi");
+
+    assert!(events.contains(&CommandEvent::CommandLine("echo hi".to_owned())));
+}
+
+#[test]
+fn a_command_line_keeps_its_separators_and_its_words() {
+    let events = run("echo 'a;b' привет");
+
+    assert!(
+        events.contains(&CommandEvent::CommandLine("echo 'a;b' привет".to_owned())),
+        "got {events:?}"
+    );
+}
+
+#[test]
 fn the_working_directory_follows_the_shell() {
     let events = run("cd /tmp");
 

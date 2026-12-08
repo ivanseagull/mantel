@@ -1,0 +1,28 @@
+name: checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rust:
+    # Nothing here is macOS specific yet, but the next step opens a pty.
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      # The version comes from rust-toolchain.toml, this only makes rustup fetch it.
+      - run: rustup show active-toolchain
+
+      - uses: Swatinem/rust-cache@v2
+
+      - run: cargo fmt --all --check
+
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - run: cargo test --workspace

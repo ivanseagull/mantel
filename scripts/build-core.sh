@@ -19,5 +19,5 @@ rm -rf "$generated"
 mkdir -p "$generated"
 
 cargo run --quiet --manifest-path "$root/Cargo.toml" -p mantel-ffi --bin uniffi-bindgen-swift -- \
-  --swift-sources --headers --modulemap --xcframework \
+  --swift-sources --headers --modulemap --module-name mantel_ffiFFI \
   "$root/target/$profile/libmantel_ffi.a" "$generated"

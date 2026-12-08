@@ -1,7 +1,9 @@
 //! Terminal core: sessions, grids and the command lifecycle.
 
+mod grid;
 mod session;
 
+pub use grid::TerminalGrid;
 pub use session::{PtySession, SessionError};
 
 use std::sync::atomic::{AtomicU64, Ordering};

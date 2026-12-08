@@ -8,5 +8,6 @@ license = "MIT"
 repository = "https://github.com/ivanseagull/mantel"
 
 [workspace.dependencies]
+alacritty_terminal = { version = "0.26", default-features = false }
 portable-pty = "0.9"
 thiserror = "2"

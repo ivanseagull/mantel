@@ -1,0 +1,42 @@
+import AppKit
+
+/// A panel that sits over the menu bar and does not steal focus from whatever
+/// the person is actually working in.
+final class NotchPanel: NSPanel {
+    init(screen: NSScreen, notch: Notch) {
+        super.init(
+            contentRect: .zero,
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: false
+        )
+
+        isOpaque = false
+        backgroundColor = .clear
+        hasShadow = false
+        isMovable = false
+        // One step above the status bar puts the island over the menu bar.
+        level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1)
+        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
+
+        contentView = IslandView(notch: notch)
+        settle(on: screen, notch: notch)
+    }
+
+    // A borderless panel refuses keys by default, and the console will need them.
+    override var canBecomeKey: Bool { true }
+
+    func settle(on screen: NSScreen, notch: Notch) {
+        (contentView as? IslandView)?.notch = notch
+
+        setFrame(
+            NSRect(
+                x: screen.frame.midX - notch.width / 2,
+                y: screen.frame.maxY - notch.height,
+                width: notch.width,
+                height: notch.height
+            ),
+            display: true
+        )
+    }
+}

@@ -27,5 +27,5 @@ jobs:
 
       - run: cargo test --workspace
 
-      # The app compiles against these, so a broken bridge has to fail here.
-      - run: ./scripts/build-core.sh
+      # The app compiles against the bridge, so a break has to fail here.
+      - run: ./scripts/build-app.sh

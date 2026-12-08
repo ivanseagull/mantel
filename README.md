@@ -10,6 +10,10 @@ Rust core, AppKit shell. macOS 14 and newer, Apple silicon.
 Early, nothing to install yet. The core comes first: PTY, terminal grid,
 command lifecycle. The app follows it.
 
+A rough preview of the core runs in a terminal:
+
+    cargo run -p mantel-core --example island
+
 ## License
 
 MIT

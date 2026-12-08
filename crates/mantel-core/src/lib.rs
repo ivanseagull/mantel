@@ -1,5 +1,9 @@
 //! Terminal core: sessions, grids and the command lifecycle.
 
+mod session;
+
+pub use session::{PtySession, SessionError};
+
 use std::sync::atomic::{AtomicU64, Ordering};
 
 /// Handle to a live shell session.

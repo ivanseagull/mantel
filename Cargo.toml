@@ -6,3 +6,7 @@ resolver = "3"
 edition = "2024"
 license = "MIT"
 repository = "https://github.com/ivanseagull/mantel"
+
+[workspace.dependencies]
+portable-pty = "0.9"
+thiserror = "2"

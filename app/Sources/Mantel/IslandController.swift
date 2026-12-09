@@ -116,6 +116,10 @@ final class IslandController: NSObject, NSApplicationDelegate {
             self.panel = panel
             open(in: panel)
         }
+
+        // A window only has a number once it has been ordered in, so the blur
+        // is asked for after the panel is on screen rather than in its init.
+        panel?.useBlur()
     }
 
     private func took(_ event: CommandEvent) {

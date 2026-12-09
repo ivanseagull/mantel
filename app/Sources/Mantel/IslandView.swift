@@ -324,6 +324,10 @@ final class IslandView: NSView {
 
     private func apply(_ state: IslandState, animated: Bool) {
         let shape = shape(for: state)
+        // Only an open island is see through. A resting one stands in for the
+        // notch, and a hole in the screen is not translucent.
+        let opacity = state == .open ? Settings.shared.opacity : 1
+        strip.use(opacity: opacity)
 
         CATransaction.begin()
         CATransaction.setDisableActions(!animated)
@@ -334,6 +338,7 @@ final class IslandView: NSView {
             )
         }
         island.frame = shape
+        island.backgroundColor = NSColor.black.withAlphaComponent(opacity).cgColor
         // A notch has no height to round, an open island has plenty.
         island.cornerRadius = min(26, shape.height / 3)
         // The pill keeps its width and stays centred on the island, so the

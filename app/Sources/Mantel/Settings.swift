@@ -20,6 +20,9 @@ final class Settings {
     private let defaults = UserDefaults.standard
     private enum Key {
         static let fontSize = "fontSize"
+        static let opacity = "opacity"
+        static let blurs = "blurs"
+        static let blurRadius = "blurRadius"
         static let hotkeyCode = "hotkeyCode"
         static let hotkeyModifiers = "hotkeyModifiers"
         static let launchesAtLogin = "launchesAtLogin"
@@ -39,6 +42,39 @@ final class Settings {
         }
         set {
             defaults.set(Double(newValue.clamped(to: 9...20)), forKey: Key.fontSize)
+            onChange?()
+        }
+    }
+
+    /// How solid the open island is, from nothing but the text to flat black.
+    var opacity: CGFloat {
+        get {
+            // Zero is a legal value here, so the absence of one is asked for.
+            guard let stored = defaults.object(forKey: Key.opacity) as? Double else { return 1 }
+            return CGFloat(stored)
+        }
+        set {
+            defaults.set(Double(newValue.clamped(to: 0...1)), forKey: Key.opacity)
+            onChange?()
+        }
+    }
+
+    /// Whether what shows through the island is blurred, and by how much.
+    var blurs: Bool {
+        get { defaults.object(forKey: Key.blurs) as? Bool ?? true }
+        set {
+            defaults.set(newValue, forKey: Key.blurs)
+            onChange?()
+        }
+    }
+
+    var blurRadius: CGFloat {
+        get {
+            let stored = defaults.double(forKey: Key.blurRadius)
+            return stored == 0 ? 20 : CGFloat(stored)
+        }
+        set {
+            defaults.set(Double(newValue.clamped(to: 0...40)), forKey: Key.blurRadius)
             onChange?()
         }
     }

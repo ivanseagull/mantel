@@ -1,12 +1,16 @@
 import AppKit
 import ServiceManagement
 
-/// The settings panel: font size, the shortcut that opens the island, and
-/// whether it should be there after a restart.
+/// The settings panel: font size, how solid the island is and how much of
+/// what shows through it is blurred, the shortcut that opens it, and whether
+/// it should be there after a restart.
 @MainActor
 final class SettingsWindow: NSObject, NSWindowDelegate {
     private var window: NSWindow?
     private let fontValue = NSTextField(labelWithString: "")
+    private let opacityValue = NSTextField(labelWithString: "")
+    private let radiusValue = NSTextField(labelWithString: "")
+    private weak var radius: NSSlider?
 
     func show() {
         if let window {
@@ -16,7 +20,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         }
 
         let panel = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 360, height: 210),
+            contentRect: NSRect(x: 0, y: 0, width: 360, height: 330),
             styleMask: [.titled, .closable],
             backing: .buffered,
             defer: false
@@ -52,6 +56,39 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         size.widthAnchor.constraint(equalToConstant: 160).isActive = true
         showFontSize()
 
+        let opacity = NSSlider(
+            value: Double(Settings.shared.opacity),
+            minValue: 0,
+            maxValue: 1,
+            target: self,
+            action: #selector(opacityChanged)
+        )
+        opacity.allowsTickMarkValuesOnly = true
+        opacity.numberOfTickMarks = 21
+        opacity.widthAnchor.constraint(equalToConstant: 160).isActive = true
+        showOpacity()
+
+        let blur = NSButton(
+            checkboxWithTitle: "Blur what shows through",
+            target: self,
+            action: #selector(blurChanged)
+        )
+        blur.state = Settings.shared.blurs ? .on : .off
+
+        let radius = NSSlider(
+            value: Double(Settings.shared.blurRadius),
+            minValue: 0,
+            maxValue: 40,
+            target: self,
+            action: #selector(radiusChanged)
+        )
+        radius.allowsTickMarkValuesOnly = true
+        radius.numberOfTickMarks = 9
+        radius.isEnabled = Settings.shared.blurs
+        radius.widthAnchor.constraint(equalToConstant: 160).isActive = true
+        self.radius = radius
+        showRadius()
+
         let shortcut = ShortcutField(shortcut: Settings.shared.hotkey)
         shortcut.onPick = { picked in
             Settings.shared.hotkey = picked
@@ -73,6 +110,9 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
 
         let rows = NSStackView(views: [
             row("Font size", size, trailing: fontValue),
+            row("Opacity", opacity, trailing: opacityValue),
+            row("", blur),
+            row("Radius", radius, trailing: radiusValue),
             row("Shortcut", shortcut),
             row("", login),
             row("", updates),
@@ -102,6 +142,29 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         stack.orientation = .horizontal
         stack.spacing = 10
         return stack
+    }
+
+    private func showOpacity() {
+        opacityValue.stringValue = "\(Int((Settings.shared.opacity * 100).rounded()))%"
+    }
+
+    @objc private func opacityChanged(_ sender: NSSlider) {
+        Settings.shared.opacity = CGFloat(sender.doubleValue)
+        showOpacity()
+    }
+
+    private func showRadius() {
+        radiusValue.stringValue = "\(Int(Settings.shared.blurRadius))"
+    }
+
+    @objc private func blurChanged(_ sender: NSButton) {
+        Settings.shared.blurs = sender.state == .on
+        radius?.isEnabled = sender.state == .on
+    }
+
+    @objc private func radiusChanged(_ sender: NSSlider) {
+        Settings.shared.blurRadius = CGFloat(sender.doubleValue)
+        showRadius()
     }
 
     private func showFontSize() {

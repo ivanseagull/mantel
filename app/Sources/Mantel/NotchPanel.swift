@@ -12,11 +12,13 @@ enum IslandState {
 /// lets the layer inside do the growing.
 final class NotchPanel: NSPanel {
     private(set) var metrics: ScreenMetrics
+    private let island: IslandView
 
     init(screen: NSScreen, notch: Notch) {
         // The notch eats the top of the island, so the grid is sized to what
         // is left under it.
         metrics = ScreenMetrics(size: notch.screenSize, fontSize: Settings.shared.fontSize)
+        island = IslandView(notch: notch, metrics: metrics)
 
         super.init(
             contentRect: .zero,
@@ -33,77 +35,77 @@ final class NotchPanel: NSPanel {
         level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1)
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
 
-        contentView = IslandView(notch: notch, metrics: metrics)
+        contentView = island
         settle(on: screen, notch: notch)
     }
 
     var onInput: ((String) -> Void)? {
-        get { (contentView as? IslandView)?.onInput }
-        set { (contentView as? IslandView)?.onInput = newValue }
+        get { island.onInput }
+        set { island.onInput = newValue }
     }
 
     var onScroll: ((Int32) -> Void)? {
-        get { (contentView as? IslandView)?.onScroll }
-        set { (contentView as? IslandView)?.onScroll = newValue }
+        get { island.onScroll }
+        set { island.onScroll = newValue }
     }
 
     var onCommand: ((IslandCommand) -> Void)? {
-        get { (contentView as? IslandView)?.onCommand }
-        set { (contentView as? IslandView)?.onCommand = newValue }
+        get { island.onCommand }
+        set { island.onCommand = newValue }
     }
 
     var onSelect: (((row: UInt16, column: UInt16), (row: UInt16, column: UInt16)) -> Void)? {
-        get { (contentView as? IslandView)?.onSelect }
-        set { (contentView as? IslandView)?.onSelect = newValue }
+        get { island.onSelect }
+        set { island.onSelect = newValue }
     }
 
     var onClearSelection: (() -> Void)? {
-        get { (contentView as? IslandView)?.onClearSelection }
-        set { (contentView as? IslandView)?.onClearSelection = newValue }
+        get { island.onClearSelection }
+        set { island.onClearSelection = newValue }
     }
 
     var onCopy: (() -> Void)? {
-        get { (contentView as? IslandView)?.onCopy }
-        set { (contentView as? IslandView)?.onCopy = newValue }
+        get { island.onCopy }
+        set { island.onCopy = newValue }
     }
 
     func show(_ contents: Screen) {
-        (contentView as? IslandView)?.show(contents)
+        island.show(contents)
     }
 
     func show(tabs names: [String], current: Int) {
-        (contentView as? IslandView)?.show(tabs: names, current: current)
+        island.show(tabs: names, current: current)
     }
 
     var onSelectTab: ((Int) -> Void)? {
-        get { (contentView as? IslandView)?.onSelectTab }
-        set { (contentView as? IslandView)?.onSelectTab = newValue }
+        get { island.onSelectTab }
+        set { island.onSelectTab = newValue }
     }
 
     var onOpenTab: (() -> Void)? {
-        get { (contentView as? IslandView)?.onOpenTab }
-        set { (contentView as? IslandView)?.onOpenTab = newValue }
+        get { island.onOpenTab }
+        set { island.onOpenTab = newValue }
     }
 
     var onRenameTab: ((Int, String) -> Void)? {
-        get { (contentView as? IslandView)?.onRenameTab }
-        set { (contentView as? IslandView)?.onRenameTab = newValue }
+        get { island.onRenameTab }
+        set { island.onRenameTab = newValue }
     }
 
     func show(_ pill: Pill) {
-        (contentView as? IslandView)?.show(pill)
+        island.show(pill)
     }
 
     func report(_ reporting: Bool) {
-        (contentView as? IslandView)?.report(reporting)
+        island.report(reporting)
     }
 
     func suspend(_ suspended: Bool) {
-        (contentView as? IslandView)?.suspend(suspended)
+        island.suspend(suspended)
     }
 
     func toggle() {
-        (contentView as? IslandView)?.toggle()
+        island.toggle()
     }
 
     /// Taking the keyboard means taking activation, since only the active app
@@ -111,7 +113,7 @@ final class NotchPanel: NSPanel {
     func focus() {
         NSApp.activate(ignoringOtherApps: true)
         makeKeyAndOrderFront(nil)
-        makeFirstResponder(contentView)
+        makeFirstResponder(island)
     }
 
     func release() {
@@ -122,17 +124,22 @@ final class NotchPanel: NSPanel {
         super.resignKey()
         // The menu bar takes the keyboard back whenever the pointer nears the
         // top of the screen, so losing it is not a reason to close anything.
-        (contentView as? IslandView)?.reconsider()
+        island.reconsider()
     }
 
     // A borderless panel refuses keys by default, and the console will need them.
     override var canBecomeKey: Bool { true }
 
+    /// The system blurs what shows through the island, once it is on screen.
+    func useBlur() {
+        Backdrop.blur(self, radius: Settings.shared.blurs ? Int(Settings.shared.blurRadius) : 0)
+    }
+
     func settle(on screen: NSScreen, notch: Notch) {
         // Another display means another notch, and a grid of another size.
         metrics = ScreenMetrics(size: notch.screenSize, fontSize: Settings.shared.fontSize)
-        (contentView as? IslandView)?.notch = notch
-        (contentView as? IslandView)?.use(metrics)
+        island.notch = notch
+        island.use(metrics)
 
         let width = min(Notch.openSize.width, screen.frame.width)
         setFrame(

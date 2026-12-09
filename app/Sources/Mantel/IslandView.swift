@@ -173,7 +173,13 @@ final class IslandView: NSView {
         pill.place(height: shape.height, notchWidth: notch.width, open: state == .peek)
         CATransaction.commit()
 
-        screen.frame = shape
+        // The terminal starts below the camera, never behind it.
+        screen.frame = NSRect(
+            x: shape.minX,
+            y: shape.minY,
+            width: shape.width,
+            height: max(shape.height - notch.headerHeight, 0)
+        )
 
         NSAnimationContext.runAnimationGroup { context in
             context.duration = animated ? 0.2 : 0

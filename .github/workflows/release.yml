@@ -1,0 +1,34 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  dmg:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - run: rustup show active-toolchain
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build the disk image
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          echo "image=$(./scripts/package.sh "$version")" >> "$GITHUB_OUTPUT"
+        id: package
+
+      # The build is not signed, so the notes say how to get past Gatekeeper.
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ steps.package.outputs.image }}
+          generate_release_notes: true
+          body: |
+            Mantel is not signed yet, so macOS will refuse it on the first run.
+            Open it once from the context menu, or run
+            `xattr -dr com.apple.quarantine /Applications/Mantel.app`.

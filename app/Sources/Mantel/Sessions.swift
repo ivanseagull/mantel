@@ -1,25 +1,59 @@
 import AppKit
 
-/// Every shell the island holds, and which of them is on screen.
+/// Every shell the island holds, grouped into tabs, and which pane of which
+/// tab has the keyboard.
 @MainActor
 final class Sessions {
-    private(set) var all: [TerminalSession] = []
+    private(set) var tabs: [Tab] = []
     private(set) var current = 0
 
-    private var metrics: ScreenMetrics
-    /// Called when the visible session changed, or its screen did.
+    /// The room the island leaves for the terminal, which the panes divide.
+    private var area: NSSize
+    /// Called when the visible pane changed, or its screen did.
     var onChange: (() -> Void)?
     var onEvent: ((CommandEvent) -> Void)?
 
-    init(metrics: ScreenMetrics) {
-        self.metrics = metrics
+    init(area: NSSize) {
+        self.area = area
+    }
+
+    var tab: Tab? {
+        tabs.indices.contains(current) ? tabs[current] : nil
     }
 
     var active: TerminalSession? {
-        all.indices.contains(current) ? all[current] : nil
+        tab?.focus
     }
 
-    /// Opens one session per saved workspace, or a single empty one.
+    var names: [String] {
+        tabs.map(\.name)
+    }
+
+    /// The panes of the tab in front, as the island should draw them.
+    var panes: [Pane] {
+        divided.map { pane in
+            Pane(
+                rect: pane.rect,
+                screen: pane.session.screen,
+                metrics: pane.session.metrics,
+                focused: pane.session === active
+            )
+        }
+    }
+
+    func pane(_ index: Int) -> TerminalSession? {
+        let panes = divided
+        return panes.indices.contains(index) ? panes[index].session : nil
+    }
+
+    func focus(_ index: Int) {
+        guard let tab, let session = pane(index), session !== tab.focus else { return }
+
+        tab.focus(session)
+        onChange?()
+    }
+
+    /// Opens one tab per saved workspace, or a single empty one.
     func restore() {
         let saved = Workspaces.load()
         guard !saved.isEmpty else {
@@ -28,42 +62,94 @@ final class Sessions {
         }
 
         for workspace in saved {
-            let session = open()
-            session?.title = workspace.name
+            let tab = open()
+            tab?.title = workspace.name
             if let directory = workspace.directory, directory != NSHomeDirectory() {
                 // A fresh shell starts at home, so it is walked where it was.
-                session?.write("cd \"\(directory)\" && clear\r")
+                tab?.focus.write("cd \"\(directory)\" && clear\r")
             }
         }
         select(0)
     }
 
     func rename(_ index: Int, to title: String) {
-        guard all.indices.contains(index) else { return }
+        guard tabs.indices.contains(index) else { return }
 
         let trimmed = title.trimmingCharacters(in: .whitespaces)
-        all[index].title = trimmed.isEmpty ? nil : trimmed
+        tabs[index].title = trimmed.isEmpty ? nil : trimmed
         remember()
         onChange?()
     }
 
     func remember() {
         Workspaces.save(
-            all.map { Workspace(name: $0.title, directory: $0.directory) }
+            tabs.map { Workspace(name: $0.title, directory: $0.focus.directory) }
         )
     }
 
     @discardableResult
-    func open() -> TerminalSession? {
-        guard let session = try? TerminalSession(metrics: metrics) else { return nil }
+    func open() -> Tab? {
+        guard let session = spawn(in: NSRect(origin: .zero, size: area)) else { return nil }
+
+        tabs.append(Tab(session: session))
+        current = tabs.count - 1
+        remember()
+        onChange?()
+        return tabs.last
+    }
+
+    /// Closes the pane in front, and the tab with it if it was the last one.
+    func close() {
+        guard let tab else { return }
+
+        if !tab.remove(tab.focus) {
+            tabs.remove(at: current)
+            current = min(current, tabs.count - 1)
+        }
+        // The island is a terminal, and a terminal with no shell is nothing.
+        if tabs.isEmpty {
+            open()
+        }
+        fit(area)
+        remember()
+        onChange?()
+    }
+
+    func select(_ index: Int) {
+        guard tabs.indices.contains(index), index != current else { return }
+
+        current = index
+        onChange?()
+    }
+
+    func fit(_ area: NSSize) {
+        self.area = area
+
+        for tab in tabs {
+            for pane in tab.layout.panes(in: NSRect(origin: .zero, size: area)) {
+                pane.session.fit(metrics(of: pane.rect))
+            }
+        }
+    }
+
+    private var divided: [(session: TerminalSession, rect: NSRect)] {
+        tab?.layout.panes(in: NSRect(origin: .zero, size: area)) ?? []
+    }
+
+    private func metrics(of rect: NSRect) -> ScreenMetrics {
+        ScreenMetrics(size: rect.size, fontSize: Settings.shared.fontSize)
+    }
+
+    private func spawn(in rect: NSRect) -> TerminalSession? {
+        guard let session = try? TerminalSession(metrics: metrics(of: rect)) else { return nil }
 
         session.onChange = { [weak self, weak session] in
-            guard let self, let session, self.active === session else { return }
+            guard let self, let session, self.tab?.layout.holds(session) == true else { return }
             self.onChange?()
         }
         session.onEvent = { [weak self, weak session] event in
             guard let self else { return }
-            // A session that died takes its tab with it.
+            // A shell that died takes its pane with it.
             if case .finished = event, session?.isAlive == false {
                 self.prune()
             }
@@ -77,48 +163,28 @@ final class Sessions {
             self.onChange?()
         }
 
-        all.append(session)
-        current = all.count - 1
-        remember()
-        onChange?()
         return session
     }
 
-    func close() {
-        guard !all.isEmpty else { return }
-
-        all.remove(at: current)
-        current = min(current, all.count - 1)
-        // The island is a terminal, and a terminal with no shell is nothing.
-        if all.isEmpty {
-            open()
-        }
-        remember()
-        onChange?()
-    }
-
-    func select(_ index: Int) {
-        guard all.indices.contains(index), index != current else { return }
-        current = index
-        onChange?()
-    }
-
-    func fit(_ metrics: ScreenMetrics) {
-        self.metrics = metrics
-        all.forEach { $0.fit(metrics) }
-    }
-
     private func prune() {
-        let living = all.filter(\.isAlive)
-        guard living.count != all.count else { return }
+        var buried = false
 
-        let wasActive = active
-        all = living
-        current = wasActive.flatMap { was in all.firstIndex { $0 === was } }
-            ?? max(all.count - 1, 0)
-        if all.isEmpty {
+        for tab in tabs {
+            for dead in tab.sessions where !dead.isAlive {
+                buried = true
+                // A tab with nothing alive left in it goes as well.
+                if !tab.remove(dead) {
+                    tabs.removeAll { $0 === tab }
+                }
+            }
+        }
+
+        guard buried else { return }
+
+        current = min(current, max(tabs.count - 1, 0))
+        if tabs.isEmpty {
             open()
         }
+        fit(area)
     }
 }
-

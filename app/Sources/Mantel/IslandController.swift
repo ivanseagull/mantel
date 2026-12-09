@@ -109,7 +109,7 @@ final class IslandController: NSObject, NSApplicationDelegate {
 
         if let panel {
             panel.settle(on: screen, notch: notch)
-            sessions?.fit(panel.metrics)
+            sessions?.fit(panel.area)
         } else {
             let panel = NotchPanel(screen: screen, notch: notch)
             panel.orderFrontRegardless()
@@ -170,15 +170,13 @@ final class IslandController: NSObject, NSApplicationDelegate {
     }
 
     private func open(in panel: NotchPanel) {
-        let sessions = Sessions(metrics: panel.metrics)
+        let sessions = Sessions(area: panel.area)
 
         sessions.onChange = { [weak panel, weak sessions] in
             guard let panel, let sessions else { return }
 
-            panel.show(tabs: sessions.all.map(\.name), current: sessions.current)
-            if let screen = sessions.active?.screen {
-                panel.show(screen)
-            }
+            panel.show(tabs: sessions.names, current: sessions.current)
+            panel.show(sessions.panes)
         }
         sessions.onEvent = { [weak self] event in
             self?.took(event)
@@ -187,11 +185,14 @@ final class IslandController: NSObject, NSApplicationDelegate {
         panel.onInput = { [weak sessions] keys in
             sessions?.active?.write(keys)
         }
-        panel.onScroll = { [weak sessions] lines in
-            sessions?.active?.scroll(lines)
+        panel.onScroll = { [weak sessions] pane, lines in
+            sessions?.pane(pane)?.scroll(lines)
         }
-        panel.onSelect = { [weak sessions] from, to in
-            sessions?.active?.select(from: from, to: to)
+        panel.onFocus = { [weak sessions] pane in
+            sessions?.focus(pane)
+        }
+        panel.onSelect = { [weak sessions] pane, from, to in
+            sessions?.pane(pane)?.select(from: from, to: to)
         }
         panel.onClearSelection = { [weak sessions] in
             sessions?.active?.clearSelection()

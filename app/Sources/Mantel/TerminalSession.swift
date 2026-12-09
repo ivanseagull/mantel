@@ -8,17 +8,13 @@ final class TerminalSession {
     private let pty = DispatchQueue(label: "com.ivanseagull.mantel.pty")
 
     private(set) var screen: Screen
-    /// What the tab calls this session: the name it was given, or where it is.
-    var title: String? {
-        didSet { onChange?() }
-    }
+    /// The size of the pane this shell was given, in cells and in points.
+    private(set) var metrics: ScreenMetrics
 
+    /// Where the shell is, which is what a tab is named after.
     private(set) var place = "zsh"
     private(set) var directory: String?
 
-    var name: String {
-        title ?? place
-    }
     var onChange: (() -> Void)?
     var onEvent: ((CommandEvent) -> Void)?
 
@@ -27,6 +23,7 @@ final class TerminalSession {
     }
 
     init(metrics: ScreenMetrics) throws {
+        self.metrics = metrics
         terminal = try Terminal.open(
             columns: metrics.columns,
             rows: metrics.rows,
@@ -37,6 +34,7 @@ final class TerminalSession {
     }
 
     func fit(_ metrics: ScreenMetrics) {
+        self.metrics = metrics
         try? terminal.resize(columns: metrics.columns, rows: metrics.rows)
     }
 

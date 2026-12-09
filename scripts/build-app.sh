@@ -6,6 +6,12 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 profile="${1:-debug}"
 bundle="$root/build/Mantel.app"
 
+# Without a target, swiftc stamps the binary with the version of whatever SDK
+# the machine happens to have, and a build made on a newer Xcode refuses to
+# launch on anything older. The number is the one Info.plist claims.
+deployment="14.0"
+export MACOSX_DEPLOYMENT_TARGET="$deployment"
+
 "$root/scripts/build-core.sh" "$profile"
 
 rm -rf "$bundle"
@@ -20,6 +26,7 @@ iconutil -c icns "$root/build/Mantel.iconset" -o "$bundle/Contents/Resources/Man
 
 # The generated bridge compiles into the app rather than into a module of its own.
 swiftc \
+  -target "arm64-apple-macos$deployment" \
   -module-name Mantel \
   -parse-as-library \
   -I "$root/app/Generated" \

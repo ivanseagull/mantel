@@ -98,8 +98,8 @@ final class Sessions {
         switch layout {
         case .pane(let session):
             .pane(session.directory)
-        case .split(let axis, let first, let second):
-            .split(axis, written(first), written(second))
+        case .split(let axis, let first, let second, let ratio):
+            .split(axis, written(first), written(second), ratio)
         }
     }
 
@@ -109,13 +109,14 @@ final class Sessions {
         switch saved {
         case .pane(let directory):
             return spawn(in: rect, at: directory).map { Layout.pane($0) }
-        case .split(let axis, let first, let second):
-            let halves = axis.halves(of: rect)
+        case .split(let axis, let first, let second, let ratio):
+            let ratio = ratio ?? 0.5
+            let halves = axis.halves(of: rect, at: ratio)
             guard let left = rebuild(first, in: halves.first) else {
                 return rebuild(second, in: halves.second)
             }
             guard let right = rebuild(second, in: halves.second) else { return left }
-            return .split(axis, left, right)
+            return .split(axis, left, right, ratio)
         }
     }
 
@@ -138,7 +139,7 @@ final class Sessions {
 
         let room = divided.first { $0.session === tab.focus }?.rect
             ?? NSRect(origin: .zero, size: area)
-        let half = axis.halves(of: room).second
+        let half = axis.halves(of: room, at: 0.5).second
         // Below a certain size a shell has nowhere to print.
         guard half.width >= 140, half.height >= 56 else { return }
 
@@ -146,6 +147,21 @@ final class Sessions {
 
         tab.divide(along: axis, with: fresh)
         fit(area)
+        onChange?()
+    }
+
+    /// The lines between the panes of the tab in front.
+    var dividers: [Divider] {
+        tab?.layout.dividers(in: NSRect(origin: .zero, size: area)) ?? []
+    }
+
+    /// Moves one of those lines, which resizes the panes either side of it.
+    func resize(_ divider: Int, to ratio: CGFloat) {
+        guard let tab else { return }
+
+        tab.resize(divider, to: ratio)
+        fit(area)
+        remember()
         onChange?()
     }
 

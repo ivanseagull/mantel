@@ -14,9 +14,11 @@ final class IslandView: NSView {
     private var wheel: CGFloat = 0
     private var coasting = false
     private var panes: [Pane] = []
+    private var bars: [Divider] = []
     private var views: [ScreenView] = []
     private var dragFrom: (row: UInt16, column: UInt16)?
     private var dragging: Int?
+    private var moving: Divider?
     private var reporting = false
     private var settling = false
     private var suspended = false
@@ -32,6 +34,7 @@ final class IslandView: NSView {
     /// since the island draws several of them at once.
     var onScroll: ((Int, Int32) -> Void)?
     var onFocus: ((Int) -> Void)?
+    var onResize: ((Int, CGFloat) -> Void)?
     var onCommand: ((IslandCommand) -> Void)?
     var onSelect: ((Int, (row: UInt16, column: UInt16), (row: UInt16, column: UInt16)) -> Void)?
     var onClearSelection: (() -> Void)?
@@ -52,9 +55,7 @@ final class IslandView: NSView {
         layer?.addSublayer(island)
 
         // Over the island and under the panes, which is where the gaps are.
-        dividers.strokeColor = NSColor(white: 1, alpha: 0.14).cgColor
-        dividers.fillColor = nil
-        dividers.lineWidth = Layout.divider
+        dividers.fillColor = NSColor(white: 1, alpha: 0.14).cgColor
         layer?.addSublayer(dividers)
 
         // The header strip beside the camera is the only room the island has
@@ -73,8 +74,9 @@ final class IslandView: NSView {
         addSubview(strip)
     }
 
-    func show(_ panes: [Pane]) {
+    func show(_ panes: [Pane], _ dividers: [Divider]) {
         self.panes = panes
+        bars = dividers
 
         // One view per pane, kept around between redraws.
         while views.count < panes.count {
@@ -246,8 +248,15 @@ final class IslandView: NSView {
     }
 
     override func mouseDown(with event: NSEvent) {
-        guard state == .open, let index = pane(under: event) else { return }
+        guard state == .open else { return }
 
+        // A divider is thin, so it is asked about before the panes it parts.
+        if let divider = divider(under: event) {
+            moving = divider
+            return
+        }
+
+        guard let index = pane(under: event) else { return }
         onFocus?(index)
         dragging = index
         dragFrom = cell(of: index, at: event)
@@ -255,6 +264,13 @@ final class IslandView: NSView {
     }
 
     override func mouseDragged(with event: NSEvent) {
+        if let divider = moving {
+            let local = convert(event.locationInWindow, from: nil)
+            let room = divider.room.offsetBy(dx: area.minX, dy: area.minY)
+            onResize?(divider.index, divider.axis.ratio(of: room, at: local))
+            return
+        }
+
         guard let from = dragFrom, let index = dragging, let to = cell(of: index, at: event) else {
             return
         }
@@ -265,6 +281,35 @@ final class IslandView: NSView {
     override func mouseUp(with event: NSEvent) {
         dragFrom = nil
         dragging = nil
+        moving = nil
+    }
+
+    /// Which divider the pointer has hold of, with a little room either side.
+    private func divider(under event: NSEvent) -> Divider? {
+        let local = convert(event.locationInWindow, from: nil)
+
+        return bars.first {
+            $0.bar
+                .offsetBy(dx: area.minX, dy: area.minY)
+                .insetBy(dx: -Layout.grab, dy: -Layout.grab)
+                .contains(local)
+        }
+    }
+
+    // The pointer says what it is over, which is the only hint that a line
+    // between two panes can be taken hold of at all.
+    override func resetCursorRects() {
+        super.resetCursorRects()
+        guard state == .open else { return }
+
+        for divider in bars {
+            addCursorRect(
+                divider.bar
+                    .offsetBy(dx: area.minX, dy: area.minY)
+                    .insetBy(dx: -Layout.grab, dy: -Layout.grab),
+                cursor: divider.axis == .across ? .resizeLeftRight : .resizeUpDown
+            )
+        }
     }
 
     /// Which pane the pointer is over, if it is over one at all.
@@ -469,27 +514,21 @@ final class IslandView: NSView {
 
     private func place() {
         let area = area
-        let line = CGMutablePath()
 
         for (view, pane) in zip(views, panes) {
-            let rect = pane.rect.offsetBy(dx: area.minX, dy: area.minY)
-            view.frame = rect
+            view.frame = pane.rect.offsetBy(dx: area.minX, dy: area.minY)
+        }
 
-            // An edge that is not an edge of the island is a divider.
-            if rect.maxX < area.maxX - Layout.divider / 2 {
-                line.move(to: CGPoint(x: rect.maxX + Layout.divider / 2, y: rect.minY))
-                line.addLine(to: CGPoint(x: rect.maxX + Layout.divider / 2, y: rect.maxY))
-            }
-            if rect.minY > area.minY + Layout.divider / 2 {
-                line.move(to: CGPoint(x: rect.minX, y: rect.minY - Layout.divider / 2))
-                line.addLine(to: CGPoint(x: rect.maxX, y: rect.minY - Layout.divider / 2))
-            }
+        let line = CGMutablePath()
+        for divider in bars {
+            line.addRect(divider.bar.offsetBy(dx: area.minX, dy: area.minY))
         }
 
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         dividers.path = line
         CATransaction.commit()
+        window?.invalidateCursorRects(for: self)
     }
 
     /// A pane without the keyboard is dimmed rather than hidden.

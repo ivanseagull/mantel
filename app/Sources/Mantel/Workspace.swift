@@ -4,7 +4,9 @@ import AppKit
 /// every leaf.
 indirect enum SavedPanes: Codable, Equatable {
     case pane(String?)
-    case split(Axis, SavedPanes, SavedPanes)
+    /// An arrangement written down before panes could be resized carries no
+    /// proportion, and comes back split evenly.
+    case split(Axis, SavedPanes, SavedPanes, CGFloat?)
 }
 
 /// One saved tab: what it is called and how its panes were arranged. The

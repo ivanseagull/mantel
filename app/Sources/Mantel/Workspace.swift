@@ -1,12 +1,22 @@
 import AppKit
 
-/// One saved session: what it is called and where it was.
+/// A tab's panes as they are written down: the tree, with a directory at
+/// every leaf.
+indirect enum SavedPanes: Codable, Equatable {
+    case pane(String?)
+    case split(Axis, SavedPanes, SavedPanes)
+}
+
+/// One saved tab: what it is called and how its panes were arranged. The
+/// directory is what earlier versions wrote instead of an arrangement, and is
+/// still read so that they are not lost.
 struct Workspace: Codable, Equatable {
     var name: String?
     var directory: String?
+    var panes: SavedPanes?
 }
 
-/// The sessions the island had last time, so it can lay the table the same way.
+/// The tabs the island had last time, so it can lay the table the same way.
 @MainActor
 enum Workspaces {
     private static let key = "workspaces"

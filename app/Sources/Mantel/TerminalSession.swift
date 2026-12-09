@@ -36,7 +36,12 @@ final class TerminalSession {
     }
 
     func fit(_ metrics: ScreenMetrics) {
+        let grid = (metrics.columns, metrics.rows) != (self.metrics.columns, self.metrics.rows)
         self.metrics = metrics
+
+        // Dragging a divider moves the edge by fractions of a cell, and a
+        // shell redrawing itself for every one of them is a mess.
+        guard grid else { return }
         try? terminal.resize(columns: metrics.columns, rows: metrics.rows)
     }
 

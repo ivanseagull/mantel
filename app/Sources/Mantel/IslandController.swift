@@ -176,7 +176,7 @@ final class IslandController: NSObject, NSApplicationDelegate {
             guard let panel, let sessions else { return }
 
             panel.show(tabs: sessions.names, current: sessions.current)
-            panel.show(sessions.panes)
+            panel.show(sessions.panes, sessions.dividers)
         }
         sessions.onEvent = { [weak self] event in
             self?.took(event)
@@ -190,6 +190,9 @@ final class IslandController: NSObject, NSApplicationDelegate {
         }
         panel.onFocus = { [weak sessions] pane in
             sessions?.focus(pane)
+        }
+        panel.onResize = { [weak sessions] divider, ratio in
+            sessions?.resize(divider, to: ratio)
         }
         panel.onSelect = { [weak sessions] pane, from, to in
             sessions?.pane(pane)?.select(from: from, to: to)

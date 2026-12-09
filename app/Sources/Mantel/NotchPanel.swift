@@ -75,8 +75,13 @@ final class NotchPanel: NSPanel {
         set { island.onCopy = newValue }
     }
 
-    func show(_ panes: [Pane]) {
-        island.show(panes)
+    func show(_ panes: [Pane], _ dividers: [Divider]) {
+        island.show(panes, dividers)
+    }
+
+    var onResize: ((Int, CGFloat) -> Void)? {
+        get { island.onResize }
+        set { island.onResize = newValue }
     }
 
     func show(tabs names: [String], current: Int) {

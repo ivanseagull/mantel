@@ -16,7 +16,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         }
 
         let panel = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 360, height: 180),
+            contentRect: NSRect(x: 0, y: 0, width: 360, height: 210),
             styleMask: [.titled, .closable],
             backing: .buffered,
             defer: false
@@ -64,10 +64,18 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         )
         login.state = Settings.shared.launchesAtLogin ? .on : .off
 
+        let updates = NSButton(
+            checkboxWithTitle: "Check for updates",
+            target: self,
+            action: #selector(updatesChanged)
+        )
+        updates.state = Settings.shared.checksForUpdates ? .on : .off
+
         let rows = NSStackView(views: [
             row("Font size", size, trailing: fontValue),
             row("Shortcut", shortcut),
             row("", login),
+            row("", updates),
         ])
         rows.orientation = .vertical
         rows.alignment = .leading
@@ -103,6 +111,10 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     @objc private func fontChanged(_ sender: NSSlider) {
         Settings.shared.fontSize = CGFloat(sender.doubleValue.rounded())
         showFontSize()
+    }
+
+    @objc private func updatesChanged(_ sender: NSButton) {
+        Settings.shared.checksForUpdates = sender.state == .on
     }
 
     @objc private func loginChanged(_ sender: NSButton) {

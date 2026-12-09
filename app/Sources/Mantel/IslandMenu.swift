@@ -10,6 +10,12 @@ enum IslandMenu {
             keyEquivalent: ","
         )
         open.target = settings
+        let update = menu.addItem(
+            withTitle: "Check for updates",
+            action: #selector(IslandController.checkForUpdates),
+            keyEquivalent: ""
+        )
+        update.target = settings
         menu.addItem(.separator())
         menu.addItem(
             withTitle: "Quit Mantel",

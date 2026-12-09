@@ -23,6 +23,8 @@ final class Settings {
         static let hotkeyCode = "hotkeyCode"
         static let hotkeyModifiers = "hotkeyModifiers"
         static let launchesAtLogin = "launchesAtLogin"
+        static let checksForUpdates = "checksForUpdates"
+        static let checkedAt = "checkedAt"
     }
 
     var onChange: (() -> Void)?
@@ -54,6 +56,22 @@ final class Settings {
             defaults.set(Int(newValue.modifiers), forKey: Key.hotkeyModifiers)
             onChange?()
         }
+    }
+
+    var checksForUpdates: Bool {
+        get {
+            // Nothing stored means nobody said no.
+            defaults.object(forKey: Key.checksForUpdates) as? Bool ?? true
+        }
+        set {
+            defaults.set(newValue, forKey: Key.checksForUpdates)
+            onChange?()
+        }
+    }
+
+    var checkedAt: Date? {
+        get { defaults.object(forKey: Key.checkedAt) as? Date }
+        set { defaults.set(newValue, forKey: Key.checkedAt) }
     }
 
     var launchesAtLogin: Bool {

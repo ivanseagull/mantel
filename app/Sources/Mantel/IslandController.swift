@@ -24,6 +24,7 @@ final class IslandController: NSObject, NSApplicationDelegate {
         }
 
         registerHotkey()
+        checkForUpdatesInBackground()
 
         // Plugging in a display, changing resolution or opening the lid all
         // move the notch out from under the panel.
@@ -38,6 +39,40 @@ final class IslandController: NSObject, NSApplicationDelegate {
 
     @objc func openSettings() {
         settings.show()
+    }
+
+    @objc func checkForUpdates() {
+        Task {
+            let release = await Updates.check()
+
+            panel?.suspend(true)
+            defer { panel?.suspend(false) }
+
+            if let release {
+                Updates.offer(release)
+            } else {
+                Updates.tellUpToDate()
+            }
+        }
+    }
+
+    // A quiet look once a day, and only if it was not turned off.
+    private func checkForUpdatesInBackground() {
+        guard Settings.shared.checksForUpdates else { return }
+
+        let day: TimeInterval = 60 * 60 * 24
+        if let checked = Settings.shared.checkedAt, Date().timeIntervalSince(checked) < day {
+            return
+        }
+
+        Task {
+            Settings.shared.checkedAt = Date()
+            guard let release = await Updates.check() else { return }
+
+            panel?.suspend(true)
+            defer { panel?.suspend(false) }
+            Updates.offer(release)
+        }
     }
 
     private func registerHotkey() {

@@ -98,6 +98,10 @@ final class NotchPanel: NSPanel {
         (contentView as? IslandView)?.report(reporting)
     }
 
+    func suspend(_ suspended: Bool) {
+        (contentView as? IslandView)?.suspend(suspended)
+    }
+
     func toggle() {
         (contentView as? IslandView)?.toggle()
     }

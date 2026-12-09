@@ -11,9 +11,13 @@ enum IslandState {
 /// the person is actually working in. It stays the size of the open island and
 /// lets the layer inside do the growing.
 final class NotchPanel: NSPanel {
-    let metrics = ScreenMetrics(size: Notch.openSize)
+    let metrics: ScreenMetrics
 
     init(screen: NSScreen, notch: Notch) {
+        // The notch eats the top of the island, so the grid is sized to what
+        // is left under it.
+        metrics = ScreenMetrics(size: notch.screenSize)
+
         super.init(
             contentRect: .zero,
             styleMask: [.borderless, .nonactivatingPanel],

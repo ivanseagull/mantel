@@ -8,6 +8,14 @@ struct Notch {
     /// How far the pill reaches past the notch on each side.
     static let peekMargin: CGFloat = 150
 
+    /// The strip beside the camera, which the terminal has to stay out of.
+    var headerHeight: CGFloat { height }
+
+    /// What is left of an open island once the header is taken out.
+    var screenSize: NSSize {
+        NSSize(width: Notch.openSize.width, height: Notch.openSize.height - headerHeight)
+    }
+
     let width: CGFloat
     let height: CGFloat
 

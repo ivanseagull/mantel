@@ -2,6 +2,9 @@ import AppKit
 
 /// The hole in the screen, or where to pretend one is when a display has none.
 struct Notch {
+    /// How big the island grows once it is open.
+    static let openSize = NSSize(width: 620, height: 340)
+
     let width: CGFloat
     let height: CGFloat
 

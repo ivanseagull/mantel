@@ -25,11 +25,30 @@ final class ScreenView: NSView {
             let line = text(of: row)
             guard line.length > 0 else { continue }
 
-            // Rows come top first, the view draws from the bottom up.
-            let baseline = bounds.maxY - ScreenMetrics.padding
-                - CGFloat(index + 1) * metrics.lineHeight
-            line.draw(at: NSPoint(x: ScreenMetrics.padding, y: baseline))
+            line.draw(at: NSPoint(x: ScreenMetrics.padding, y: bottom(ofRow: index)))
         }
+
+        if let cursor = screen.cursor, Int(cursor.row) < screen.rows.count {
+            draw(cursor)
+        }
+    }
+
+    private func draw(_ cursor: Cursor) {
+        let block = NSRect(
+            x: ScreenMetrics.padding + CGFloat(cursor.column) * metrics.advance,
+            y: bottom(ofRow: Int(cursor.row)),
+            width: metrics.advance,
+            height: metrics.lineHeight
+        )
+
+        // Difference leaves whatever character sits under the caret readable.
+        NSColor.white.setFill()
+        block.fill(using: .difference)
+    }
+
+    // Rows come top first, the view draws from the bottom up.
+    private func bottom(ofRow index: Int) -> CGFloat {
+        bounds.maxY - ScreenMetrics.padding - CGFloat(index + 1) * metrics.lineHeight
     }
 
     private func text(of row: Row) -> NSAttributedString {

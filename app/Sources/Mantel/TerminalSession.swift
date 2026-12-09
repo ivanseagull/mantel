@@ -22,12 +22,14 @@ final class TerminalSession {
         terminal.isAlive()
     }
 
-    init(metrics: ScreenMetrics) throws {
+    init(metrics: ScreenMetrics, directory: String? = nil) throws {
         self.metrics = metrics
+        self.directory = directory
         terminal = try Terminal.open(
             columns: metrics.columns,
             rows: metrics.rows,
-            environment: ShellIntegration.environment()
+            environment: ShellIntegration.environment(),
+            directory: directory
         )
         screen = terminal.screen()
         read()

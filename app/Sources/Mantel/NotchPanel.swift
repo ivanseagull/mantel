@@ -70,6 +70,11 @@ final class NotchPanel: NSPanel {
         set { (contentView as? IslandView)?.onOpenTab = newValue }
     }
 
+    var onRenameTab: ((Int, String) -> Void)? {
+        get { (contentView as? IslandView)?.onRenameTab }
+        set { (contentView as? IslandView)?.onRenameTab = newValue }
+    }
+
     func show(_ pill: Pill) {
         (contentView as? IslandView)?.show(pill)
     }

@@ -82,6 +82,11 @@ final class IslandView: NSView {
         set { strip.onOpen = newValue }
     }
 
+    var onRenameTab: ((Int, String) -> Void)? {
+        get { strip.onRename }
+        set { strip.onRename = newValue }
+    }
+
     func show(_ status: Pill) {
         pill.show(status)
     }

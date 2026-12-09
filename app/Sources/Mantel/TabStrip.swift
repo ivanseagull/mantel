@@ -1,12 +1,18 @@
 import AppKit
 
 /// The strip of sessions along the bottom of an open island.
-final class TabStrip: NSView {
+final class TabStrip: NSView, NSTextFieldDelegate {
     private let tabs = NSStackView()
     private let edge = CALayer()
 
+    private var editor: NSTextField?
+    private var editorBox: NSView?
+    private var editing: Int?
+    private var names: [String] = []
+
     var onSelect: ((Int) -> Void)?
     var onOpen: (() -> Void)?
+    var onRename: ((Int, String) -> Void)?
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -37,6 +43,10 @@ final class TabStrip: NSView {
     }
 
     func show(_ names: [String], current: Int) {
+        // A rename in flight owns the strip until it is done.
+        guard editing == nil else { return }
+
+        self.names = names
         tabs.arrangedSubviews.forEach { $0.removeFromSuperview() }
 
         for (index, name) in names.enumerated() {
@@ -55,7 +65,12 @@ final class TabStrip: NSView {
             ? NSColor(white: 0.17, alpha: 1).cgColor
             : CGColor.clear
         button.attributedTitle = label(index: index, name: name, active: active)
-        button.heightAnchor.constraint(equalToConstant: 22).isActive = true
+        // Without a floor the stack squeezes a short name down to an ellipsis.
+        button.setContentCompressionResistancePriority(.required, for: .horizontal)
+        NSLayoutConstraint.activate([
+            button.heightAnchor.constraint(equalToConstant: 24),
+            button.widthAnchor.constraint(greaterThanOrEqualToConstant: 96),
+        ])
         return button
     }
 
@@ -105,10 +120,95 @@ final class TabStrip: NSView {
     }
 
     @objc private func selected(_ sender: NSButton) {
+        // A second click on a tab is a request to call it something else.
+        if NSApp.currentEvent?.clickCount == 2 {
+            rename(sender)
+            return
+        }
+
         onSelect?(sender.tag)
+    }
+
+    private func rename(_ tab: NSButton) {
+        let box = NSView(frame: convert(tab.bounds, from: tab))
+        box.wantsLayer = true
+        box.layer?.cornerRadius = 6
+        box.layer?.backgroundColor = NSColor(white: 0.24, alpha: 1).cgColor
+
+        let font = NSFont.systemFont(ofSize: 11.5, weight: .medium)
+        let line = (font.ascender - font.descender).rounded(.up)
+
+        let field = NSTextField(string: names[safe: tab.tag] ?? "")
+        // A text field draws from its top edge, so the field itself is what
+        // gets centred inside the tab.
+        field.frame = NSRect(
+            x: 6,
+            y: (box.bounds.height - line) / 2,
+            width: box.bounds.width - 12,
+            height: line
+        )
+        field.font = font
+        field.alignment = .center
+        field.isBordered = false
+        field.drawsBackground = false
+        field.textColor = .white
+        field.focusRingType = .none
+        field.delegate = self
+
+        // The tab underneath would show through the rounded corners.
+        tab.alphaValue = 0
+
+        box.addSubview(field)
+        addSubview(box)
+        window?.makeFirstResponder(field)
+        editor = field
+        editorBox = box
+        editing = tab.tag
+    }
+
+    func controlTextDidEndEditing(_ notification: Notification) {
+        finishRenaming(with: editor?.stringValue)
+    }
+
+    func control(
+        _ control: NSControl,
+        textView: NSTextView,
+        doCommandBy command: Selector
+    ) -> Bool {
+        switch command {
+        case #selector(NSResponder.insertNewline(_:)):
+            finishRenaming(with: editor?.stringValue)
+        case #selector(NSResponder.cancelOperation(_:)):
+            finishRenaming(with: nil)
+        default:
+            return false
+        }
+
+        return true
+    }
+
+    private func finishRenaming(with name: String?) {
+        guard let index = editing else { return }
+
+        editing = nil
+        editorBox?.removeFromSuperview()
+        editorBox = nil
+        editor = nil
+        window?.makeFirstResponder(superview)
+        show(names, current: index)
+
+        if let name {
+            onRename?(index, name)
+        }
     }
 
     @objc private func opened() {
         onOpen?()
+    }
+}
+
+private extension Array {
+    subscript(safe index: Int) -> Element? {
+        indices.contains(index) ? self[index] : nil
     }
 }

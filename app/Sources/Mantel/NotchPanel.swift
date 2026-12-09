@@ -47,8 +47,27 @@ final class NotchPanel: NSPanel {
         set { (contentView as? IslandView)?.onScroll = newValue }
     }
 
+    var onCommand: ((IslandCommand) -> Void)? {
+        get { (contentView as? IslandView)?.onCommand }
+        set { (contentView as? IslandView)?.onCommand = newValue }
+    }
+
     func show(_ contents: Screen) {
         (contentView as? IslandView)?.show(contents)
+    }
+
+    func show(tabs names: [String], current: Int) {
+        (contentView as? IslandView)?.show(tabs: names, current: current)
+    }
+
+    var onSelectTab: ((Int) -> Void)? {
+        get { (contentView as? IslandView)?.onSelectTab }
+        set { (contentView as? IslandView)?.onSelectTab = newValue }
+    }
+
+    var onOpenTab: (() -> Void)? {
+        get { (contentView as? IslandView)?.onOpenTab }
+        set { (contentView as? IslandView)?.onOpenTab = newValue }
     }
 
     func show(_ pill: Pill) {

@@ -5,7 +5,7 @@ import Carbon.HIToolbox
 @MainActor
 final class IslandController: NSObject, NSApplicationDelegate {
     private var panel: NotchPanel?
-    private var session: TerminalSession?
+    private var sessions: Sessions?
     private var pill = Pill()
     private var statusItem: NSStatusItem?
     private var hotkey: Hotkey?
@@ -74,7 +74,7 @@ final class IslandController: NSObject, NSApplicationDelegate {
 
         if let panel {
             panel.settle(on: screen, notch: notch)
-            session?.fit(panel.metrics)
+            sessions?.fit(panel.metrics)
         } else {
             let panel = NotchPanel(screen: screen, notch: notch)
             panel.orderFrontRegardless()
@@ -131,23 +131,42 @@ final class IslandController: NSObject, NSApplicationDelegate {
     }
 
     private func open(in panel: NotchPanel) {
-        guard let session = try? TerminalSession(metrics: panel.metrics) else { return }
+        let sessions = Sessions(metrics: panel.metrics)
 
-        session.onChange = { [weak panel, weak session] in
-            guard let panel, let session else { return }
-            panel.show(session.screen)
+        sessions.onChange = { [weak panel, weak sessions] in
+            guard let panel, let sessions else { return }
+
+            panel.show(tabs: sessions.all.map(\.name), current: sessions.current)
+            if let screen = sessions.active?.screen {
+                panel.show(screen)
+            }
         }
-        session.onEvent = { [weak self] event in
+        sessions.onEvent = { [weak self] event in
             self?.took(event)
         }
-        panel.show(session.screen)
-        panel.onInput = { [weak session] keys in
-            session?.write(keys)
+
+        panel.onInput = { [weak sessions] keys in
+            sessions?.active?.write(keys)
         }
-        panel.onScroll = { [weak session] lines in
-            session?.scroll(lines)
+        panel.onScroll = { [weak sessions] lines in
+            sessions?.active?.scroll(lines)
         }
-        self.session = session
+        panel.onSelectTab = { [weak sessions] index in
+            sessions?.select(index)
+        }
+        panel.onOpenTab = { [weak sessions] in
+            sessions?.open()
+        }
+        panel.onCommand = { [weak sessions] command in
+            switch command {
+            case .openSession: sessions?.open()
+            case .closeSession: sessions?.close()
+            case .selectSession(let index): sessions?.select(index)
+            }
+        }
+
+        sessions.open()
+        self.sessions = sessions
     }
 }
 

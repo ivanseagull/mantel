@@ -11,11 +11,14 @@ struct Notch {
     /// The strip beside the camera, which the terminal has to stay out of.
     var headerHeight: CGFloat { height }
 
+    /// The row of sessions along the bottom.
+    static let tabsHeight: CGFloat = 32
+
     /// What is left of an open island once the header is taken out.
     var screenSize: NSSize {
         NSSize(
             width: min(Notch.openSize.width, room),
-            height: Notch.openSize.height - headerHeight
+            height: Notch.openSize.height - headerHeight - Notch.tabsHeight
         )
     }
 

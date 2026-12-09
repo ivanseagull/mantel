@@ -8,6 +8,10 @@ enum Keys {
         static let escape: UInt16 = 53
         static let q: UInt16 = 12
         static let v: UInt16 = 9
+        static let t: UInt16 = 17
+        static let w: UInt16 = 13
+        /// One through nine, in the order they sit on the keyboard.
+        static let digits: [UInt16] = [18, 19, 20, 21, 23, 22, 26, 28, 25]
     }
 
     static func sequence(for event: NSEvent) -> String? {

@@ -4,6 +4,7 @@ import AppKit
 @MainActor
 final class IslandController: NSObject, NSApplicationDelegate {
     private var panel: NotchPanel?
+    private var session: TerminalSession?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         place()
@@ -17,6 +18,7 @@ final class IslandController: NSObject, NSApplicationDelegate {
             object: nil
         )
     }
+
 
     @objc private func screensChanged() {
         place()
@@ -32,7 +34,19 @@ final class IslandController: NSObject, NSApplicationDelegate {
             let panel = NotchPanel(screen: screen, notch: notch)
             panel.orderFrontRegardless()
             self.panel = panel
+            open(in: panel)
         }
+    }
+
+    private func open(in panel: NotchPanel) {
+        guard let session = try? TerminalSession(metrics: panel.metrics) else { return }
+
+        session.onChange = { [weak panel, weak session] in
+            guard let panel, let session else { return }
+            panel.show(session.screen)
+        }
+        panel.show(session.screen)
+        self.session = session
     }
 }
 

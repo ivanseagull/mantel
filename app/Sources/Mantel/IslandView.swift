@@ -4,14 +4,16 @@ import AppKit
 /// the layer rather than a resize of the window, which stutters.
 final class IslandView: NSView {
     private let island = CALayer()
+    private let screen: ScreenView
     private var state: IslandState = .resting
 
     var notch: Notch {
         didSet { apply(state, animated: false) }
     }
 
-    init(notch: Notch) {
+    init(notch: Notch, metrics: ScreenMetrics) {
         self.notch = notch
+        self.screen = ScreenView(metrics: metrics)
         super.init(frame: .zero)
 
         wantsLayer = true
@@ -19,6 +21,14 @@ final class IslandView: NSView {
         // A square top, because the island hangs off the edge of the screen.
         island.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner]
         layer?.addSublayer(island)
+
+        // The text only exists while the island is open, so it fades with it.
+        screen.alphaValue = 0
+        addSubview(screen)
+    }
+
+    func show(_ contents: Screen) {
+        screen.screen = contents
     }
 
     @available(*, unavailable)
@@ -80,6 +90,12 @@ final class IslandView: NSView {
         // A notch has no height to round, an open island has plenty.
         island.cornerRadius = min(26, shape.height / 3)
         CATransaction.commit()
+
+        screen.frame = shape
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = animated ? 0.2 : 0
+            screen.animator().alphaValue = state == .open ? 1 : 0
+        }
 
         updateTrackingAreas()
     }

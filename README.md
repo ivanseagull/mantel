@@ -24,6 +24,8 @@ the first launch until the quarantine flag is off:
   back when it closes.
 - Keeps several sessions in tabs, named after their directory or by hand, and
   brings them back after a restart.
+- Divides a tab into panes, side by side or one above the other, each with a
+  shell of its own that starts where the one it was split from stands.
 - Scrolls back through ten thousand lines of history.
 
 ## Build
@@ -41,14 +43,18 @@ bindings and assembles the bundle.
 | | |
 |---|---|
 | `⌘⇧↩` | open or close the island, from anywhere |
-| `⌘T` | new session |
-| `⌘W` | close the session |
-| `⌘1` to `⌘9` | switch to a session |
+| `⌘T` | new tab |
+| `⌘W` | close the pane, and the tab with its last one |
+| `⌘D` | divide the pane side by side |
+| `⌘⇧D` | divide it top and bottom |
+| `⌘⌥` arrows | move between panes |
+| `⌘1` to `⌘9` | switch to a tab |
 | `⌘V` | paste |
 | `esc` | hand the keyboard back |
 
-The shortcut, the font size and whether Mantel opens at login are in its
-settings, behind the gear in the island or a right click on it.
+The shortcut, the font size, how much of the screen shows through the island
+and whether Mantel opens at login are in its settings, behind the gear in the
+island or a right click on it.
 
 ## Shell integration
 

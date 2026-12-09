@@ -3,6 +3,7 @@
 //! Types are mirrored rather than shared, because the bridge speaks in plain
 //! records and the core should not grow bindings annotations of its own.
 
+use std::collections::HashMap;
 use std::sync::Mutex;
 use std::time::Duration;
 
@@ -81,9 +82,14 @@ pub struct Terminal {
 #[uniffi::export]
 impl Terminal {
     #[uniffi::constructor]
-    pub fn open(columns: u16, rows: u16) -> Result<Self, TerminalError> {
+    pub fn open(
+        columns: u16,
+        rows: u16,
+        environment: HashMap<String, String>,
+    ) -> Result<Self, TerminalError> {
         let size = GridSize::new(columns, rows).ok_or(TerminalError::EmptySize)?;
-        let terminal = CoreTerminal::open(size).map_err(shell_error)?;
+        let env: Vec<_> = environment.into_iter().collect();
+        let terminal = CoreTerminal::open_with(size, &env).map_err(shell_error)?;
 
         Ok(Self {
             inner: Mutex::new(terminal),

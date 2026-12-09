@@ -1,7 +1,13 @@
 import AppKit
 
+enum IslandState {
+    case resting
+    case open
+}
+
 /// A panel that sits over the menu bar and does not steal focus from whatever
-/// the person is actually working in.
+/// the person is actually working in. It stays the size of the open island and
+/// lets the layer inside do the growing.
 final class NotchPanel: NSPanel {
     init(screen: NSScreen, notch: Notch) {
         super.init(
@@ -29,12 +35,13 @@ final class NotchPanel: NSPanel {
     func settle(on screen: NSScreen, notch: Notch) {
         (contentView as? IslandView)?.notch = notch
 
+        let width = min(Notch.openSize.width, screen.frame.width)
         setFrame(
             NSRect(
-                x: screen.frame.midX - notch.width / 2,
-                y: screen.frame.maxY - notch.height,
-                width: notch.width,
-                height: notch.height
+                x: screen.frame.midX - width / 2,
+                y: screen.frame.maxY - Notch.openSize.height,
+                width: width,
+                height: Notch.openSize.height
             ),
             display: true
         )

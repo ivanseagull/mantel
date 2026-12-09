@@ -11,14 +11,15 @@ enum IslandState {
 /// the person is actually working in. It stays the size of the open island and
 /// lets the layer inside do the growing.
 final class NotchPanel: NSPanel {
-    private(set) var metrics: ScreenMetrics
+    /// The room the panes divide between them.
+    private(set) var area: NSSize
     private let island: IslandView
 
     init(screen: NSScreen, notch: Notch) {
         // The notch eats the top of the island, so the grid is sized to what
         // is left under it.
-        metrics = ScreenMetrics(size: notch.screenSize, fontSize: Settings.shared.fontSize)
-        island = IslandView(notch: notch, metrics: metrics)
+        area = notch.screenSize
+        island = IslandView(notch: notch)
 
         super.init(
             contentRect: .zero,
@@ -44,7 +45,12 @@ final class NotchPanel: NSPanel {
         set { island.onInput = newValue }
     }
 
-    var onScroll: ((Int32) -> Void)? {
+    var onFocus: ((Int) -> Void)? {
+        get { island.onFocus }
+        set { island.onFocus = newValue }
+    }
+
+    var onScroll: ((Int, Int32) -> Void)? {
         get { island.onScroll }
         set { island.onScroll = newValue }
     }
@@ -54,7 +60,7 @@ final class NotchPanel: NSPanel {
         set { island.onCommand = newValue }
     }
 
-    var onSelect: (((row: UInt16, column: UInt16), (row: UInt16, column: UInt16)) -> Void)? {
+    var onSelect: ((Int, (row: UInt16, column: UInt16), (row: UInt16, column: UInt16)) -> Void)? {
         get { island.onSelect }
         set { island.onSelect = newValue }
     }
@@ -69,8 +75,8 @@ final class NotchPanel: NSPanel {
         set { island.onCopy = newValue }
     }
 
-    func show(_ contents: Screen) {
-        island.show(contents)
+    func show(_ panes: [Pane]) {
+        island.show(panes)
     }
 
     func show(tabs names: [String], current: Int) {
@@ -137,9 +143,8 @@ final class NotchPanel: NSPanel {
 
     func settle(on screen: NSScreen, notch: Notch) {
         // Another display means another notch, and a grid of another size.
-        metrics = ScreenMetrics(size: notch.screenSize, fontSize: Settings.shared.fontSize)
+        area = notch.screenSize
         island.notch = notch
-        island.use(metrics)
 
         let width = min(Notch.openSize.width, screen.frame.width)
         setFrame(

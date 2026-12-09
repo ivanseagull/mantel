@@ -4,7 +4,6 @@ import AppKit
 /// the layer rather than a resize of the window, which stutters.
 final class IslandView: NSView {
     private let island = CALayer()
-    private let screen: ScreenView
     private let pill = PillLayer()
     private let settings = NSButton()
     private let strip = TabStrip()
@@ -13,7 +12,10 @@ final class IslandView: NSView {
     private var pinned = false
     private var wheel: CGFloat = 0
     private var coasting = false
+    private var panes: [Pane] = []
+    private var views: [ScreenView] = []
     private var dragFrom: (row: UInt16, column: UInt16)?
+    private var dragging: Int?
     private var reporting = false
     private var settling = false
     private var suspended = false
@@ -25,15 +27,17 @@ final class IslandView: NSView {
     }
 
     var onInput: ((String) -> Void)?
-    var onScroll: ((Int32) -> Void)?
+    /// The pane a wheel, a drag or a click landed in comes with the event,
+    /// since the island draws several of them at once.
+    var onScroll: ((Int, Int32) -> Void)?
+    var onFocus: ((Int) -> Void)?
     var onCommand: ((IslandCommand) -> Void)?
-    var onSelect: (((row: UInt16, column: UInt16), (row: UInt16, column: UInt16)) -> Void)?
+    var onSelect: ((Int, (row: UInt16, column: UInt16), (row: UInt16, column: UInt16)) -> Void)?
     var onClearSelection: (() -> Void)?
     var onCopy: (() -> Void)?
 
-    init(notch: Notch, metrics: ScreenMetrics) {
+    init(notch: Notch) {
         self.notch = notch
-        self.screen = ScreenView(metrics: metrics)
         super.init(frame: .zero)
 
         wantsLayer = true
@@ -45,9 +49,6 @@ final class IslandView: NSView {
         island.masksToBounds = true
         island.addSublayer(pill)
         layer?.addSublayer(island)
-
-        screen.alphaValue = 0
-        addSubview(screen)
 
         // The header strip beside the camera is the only room the island has
         // for controls.
@@ -65,12 +66,26 @@ final class IslandView: NSView {
         addSubview(strip)
     }
 
-    func show(_ contents: Screen) {
-        screen.screen = contents
-    }
+    func show(_ panes: [Pane]) {
+        self.panes = panes
 
-    func use(_ metrics: ScreenMetrics) {
-        screen.metrics = metrics
+        // One view per pane, kept around between redraws.
+        while views.count < panes.count {
+            let view = ScreenView(metrics: panes[views.count].metrics)
+            view.alphaValue = 0
+            addSubview(view)
+            views.append(view)
+        }
+        while views.count > panes.count {
+            views.removeLast().removeFromSuperview()
+        }
+
+        for (view, pane) in zip(views, panes) {
+            view.metrics = pane.metrics
+            view.screen = pane.screen
+            view.alphaValue = alpha(of: pane)
+        }
+        place()
     }
 
     func show(tabs names: [String], current: Int) {
@@ -222,25 +237,42 @@ final class IslandView: NSView {
     }
 
     override func mouseDown(with event: NSEvent) {
-        guard state == .open else { return }
+        guard state == .open, let index = pane(under: event) else { return }
 
-        dragFrom = screen.cell(at: screen.convert(event.locationInWindow, from: nil))
+        onFocus?(index)
+        dragging = index
+        dragFrom = cell(of: index, at: event)
         onClearSelection?()
     }
 
     override func mouseDragged(with event: NSEvent) {
-        guard let from = dragFrom else { return }
+        guard let from = dragFrom, let index = dragging, let to = cell(of: index, at: event) else {
+            return
+        }
 
-        let to = screen.cell(at: screen.convert(event.locationInWindow, from: nil))
-        onSelect?(from, to)
+        onSelect?(index, from, to)
     }
 
     override func mouseUp(with event: NSEvent) {
         dragFrom = nil
+        dragging = nil
+    }
+
+    /// Which pane the pointer is over, if it is over one at all.
+    private func pane(under event: NSEvent) -> Int? {
+        let local = convert(event.locationInWindow, from: nil)
+        return views.firstIndex { $0.frame.contains(local) }
+    }
+
+    private func cell(of index: Int, at event: NSEvent) -> (row: UInt16, column: UInt16)? {
+        guard views.indices.contains(index) else { return nil }
+
+        let view = views[index]
+        return view.cell(at: view.convert(event.locationInWindow, from: nil))
     }
 
     override func scrollWheel(with event: NSEvent) {
-        guard state == .open else { return }
+        guard state == .open, let index = pane(under: event) else { return }
 
         if event.phase == .began {
             coasting = false
@@ -254,13 +286,13 @@ final class IslandView: NSView {
         // A trackpad reports fractions of a line, so they are collected until
         // they add up to one.
         wheel += event.hasPreciseScrollingDeltas
-            ? event.scrollingDeltaY / screen.metrics.lineHeight
+            ? event.scrollingDeltaY / views[index].metrics.lineHeight
             : event.scrollingDeltaY
 
         let lines = wheel.rounded(.towardZero)
         guard lines != 0 else { return }
         wheel -= lines
-        onScroll?(Int32(lines))
+        onScroll?(index, Int32(lines))
     }
 
     override func rightMouseDown(with event: NSEvent) {
@@ -357,12 +389,7 @@ final class IslandView: NSView {
             width: shape.width,
             height: Notch.tabsHeight
         )
-        screen.frame = NSRect(
-            x: shape.minX,
-            y: shape.minY + Notch.tabsHeight,
-            width: shape.width,
-            height: max(shape.height - notch.headerHeight - Notch.tabsHeight, 0)
-        )
+        place()
 
         let side: CGFloat = 20
         settings.frame = NSRect(
@@ -374,7 +401,9 @@ final class IslandView: NSView {
 
         NSAnimationContext.runAnimationGroup { context in
             context.duration = animated ? 0.2 : 0
-            screen.animator().alphaValue = state == .open ? 1 : 0
+            for (view, pane) in zip(views, panes) {
+                view.animator().alphaValue = alpha(of: pane)
+            }
             settings.animator().alphaValue = state == .open ? 1 : 0
             strip.animator().alphaValue = state == .open ? 1 : 0
         }
@@ -403,6 +432,33 @@ final class IslandView: NSView {
         }
 
         layer.setValue(value, forKeyPath: keyPath)
+    }
+
+    /// The room the panes divide, under the camera and over the tabs.
+    private var area: NSRect {
+        let shape = shape(for: state)
+
+        return NSRect(
+            x: shape.minX,
+            y: shape.minY + Notch.tabsHeight,
+            width: shape.width,
+            height: max(shape.height - notch.headerHeight - Notch.tabsHeight, 0)
+        )
+    }
+
+    private func place() {
+        let area = area
+
+        for (view, pane) in zip(views, panes) {
+            view.frame = pane.rect.offsetBy(dx: area.minX, dy: area.minY)
+        }
+    }
+
+    /// A pane without the keyboard is dimmed rather than hidden.
+    private func alpha(of pane: Pane) -> CGFloat {
+        guard state == .open else { return 0 }
+
+        return pane.focused ? 1 : 0.5
     }
 
     private func shape(for state: IslandState) -> NSRect {

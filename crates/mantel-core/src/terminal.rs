@@ -82,12 +82,32 @@ impl Terminal {
         self.grid.tail(count)
     }
 
+    /// How far up the scrollback the view sits, zero when at the newest output.
+    pub fn scrolled(&self) -> usize {
+        self.grid.scrolled()
+    }
+
     pub fn status(&self) -> &Lifecycle {
         &self.lifecycle
     }
 
     pub fn write(&mut self, bytes: &[u8]) -> Result<(), SessionError> {
+        // Typing means the person wants to see what they are typing.
+        self.scroll_to_bottom();
         self.session.write(bytes)
+    }
+
+    /// Moves the view up the scrollback, positive is back in time.
+    pub fn scroll(&mut self, lines: i32) {
+        self.grid.scroll(lines);
+        self.revision += 1;
+    }
+
+    pub fn scroll_to_bottom(&mut self) {
+        if self.grid.scrolled() > 0 {
+            self.grid.scroll_to_bottom();
+            self.revision += 1;
+        }
     }
 
     pub fn resize(&mut self, size: GridSize) -> Result<(), SessionError> {
@@ -106,6 +126,7 @@ impl Terminal {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::time::Instant;
 
     const PATIENCE: Duration = Duration::from_secs(5);
 
@@ -160,6 +181,28 @@ mod tests {
 
         assert!(after_output > 0);
         assert_eq!(terminal.revision(), after_output);
+    }
+
+    #[test]
+    fn typing_jumps_back_to_the_newest_output() {
+        let mut command = CommandBuilder::new("/bin/sh");
+        command.args([
+            "-c",
+            "for i in 1 2 3 4 5 6 7 8 9; do echo line $i; done; sleep 5",
+        ]);
+        let mut terminal = Terminal::open_command(command, size()).expect("sh starts");
+
+        let deadline = Instant::now() + PATIENCE;
+        while Instant::now() < deadline && terminal.tail(1) != ["line 9"] {
+            terminal.poll(Duration::from_millis(50));
+        }
+
+        terminal.scroll(3);
+        let scrolled = terminal.scrolled();
+        terminal.write(b"x").expect("the pty takes input");
+
+        assert_eq!(scrolled, 3);
+        assert_eq!(terminal.scrolled(), 0);
     }
 
     #[test]

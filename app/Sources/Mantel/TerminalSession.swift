@@ -32,6 +32,12 @@ final class TerminalSession {
         try? terminal.resize(columns: metrics.columns, rows: metrics.rows)
     }
 
+    func scroll(_ lines: Int32) {
+        terminal.scroll(lines: lines)
+        screen = terminal.screen()
+        onChange?()
+    }
+
     func write(_ text: String) {
         try? terminal.write(bytes: Data(text.utf8))
     }
@@ -43,9 +49,9 @@ final class TerminalSession {
             var drawn = UInt64.max
 
             while terminal.isAlive() {
-                // A poll blocks until the shell says something, so this loop
-                // costs nothing while nothing happens.
-                let events = terminal.poll(timeoutMs: 50)
+                // A poll holds the terminal for as long as it waits, and
+                // typing has to wait behind it, so the wait stays short.
+                let events = terminal.poll(timeoutMs: 8)
 
                 if !events.isEmpty {
                     Task { @MainActor [weak self] in

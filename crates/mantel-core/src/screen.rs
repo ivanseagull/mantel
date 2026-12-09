@@ -58,17 +58,20 @@ pub struct Cursor {
 
 pub(crate) fn capture<T>(term: &Term<T>) -> Screen {
     let grid = term.grid();
+    // Scrolling back moves the window up the buffer, it does not move the text.
+    let offset = grid.display_offset() as i32;
     let rows = (0..term.screen_lines() as i32)
-        .map(|line| row(&grid[Line(line)]))
+        .map(|line| row(&grid[Line(line - offset)]))
         .collect();
 
-    // An application that hides the cursor means it, vim and fzf both do.
-    let cursor = term.mode().contains(TermMode::SHOW_CURSOR).then(|| {
-        let point = grid.cursor.point;
-        Cursor {
-            row: point.line.0.max(0) as u16,
-            column: point.column.0 as u16,
-        }
+    // An application that hides the cursor means it, vim and fzf both do, and
+    // a cursor scrolled out of view is not on screen at all.
+    let line = grid.cursor.point.line.0 + offset;
+    let cursor = (term.mode().contains(TermMode::SHOW_CURSOR)
+        && (0..term.screen_lines() as i32).contains(&line))
+    .then_some(Cursor {
+        row: line as u16,
+        column: grid.cursor.point.column.0 as u16,
     });
 
     Screen { rows, cursor }

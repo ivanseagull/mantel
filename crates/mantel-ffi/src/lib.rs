@@ -99,6 +99,11 @@ impl Terminal {
             .collect()
     }
 
+    /// Moves the view up the scrollback, positive is back in time.
+    pub fn scroll(&self, lines: i32) {
+        self.locked().scroll(lines);
+    }
+
     pub fn screen(&self) -> Screen {
         Screen::from(self.locked().screen())
     }

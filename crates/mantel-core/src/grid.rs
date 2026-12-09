@@ -2,7 +2,7 @@
 
 use alacritty_terminal::Term;
 use alacritty_terminal::event::VoidListener;
-use alacritty_terminal::grid::{Dimensions, Row};
+use alacritty_terminal::grid::{Dimensions, Row, Scroll};
 use alacritty_terminal::index::{Column, Line};
 use alacritty_terminal::term::Config;
 use alacritty_terminal::term::cell::{Cell, Flags};
@@ -37,6 +37,20 @@ impl TerminalGrid {
 
     pub fn resize(&mut self, size: GridSize) {
         self.term.resize(Cells(size));
+    }
+
+    /// Moves the view up the scrollback, positive is back in time.
+    pub fn scroll(&mut self, lines: i32) {
+        self.term.scroll_display(Scroll::Delta(lines));
+    }
+
+    pub fn scroll_to_bottom(&mut self) {
+        self.term.scroll_display(Scroll::Bottom);
+    }
+
+    /// How far up the scrollback the view currently sits.
+    pub fn scrolled(&self) -> usize {
+        self.term.grid().display_offset()
     }
 
     /// The last `count` written rows, oldest first.
@@ -186,6 +200,50 @@ mod tests {
     #[test]
     fn an_untouched_grid_has_no_tail() {
         assert!(grid(80, 24).tail(4).is_empty());
+    }
+
+    fn screen_text(grid: &TerminalGrid) -> Vec<String> {
+        grid.screen()
+            .rows
+            .iter()
+            .map(|row| {
+                row.spans
+                    .iter()
+                    .map(|span| span.text.as_str())
+                    .collect::<String>()
+                    .trim_end()
+                    .to_owned()
+            })
+            .collect()
+    }
+
+    #[test]
+    fn scrolling_back_shows_older_rows() {
+        let mut grid = grid(80, 3);
+        for line in 1..=10 {
+            grid.feed(format!("line {line}\r\n").as_bytes());
+        }
+        let bottom = screen_text(&grid);
+
+        grid.scroll(2);
+
+        assert_eq!(grid.scrolled(), 2);
+        assert_eq!(screen_text(&grid)[2], bottom[0]);
+    }
+
+    #[test]
+    fn scrolling_back_down_returns_to_the_newest_rows() {
+        let mut grid = grid(80, 3);
+        for line in 1..=10 {
+            grid.feed(format!("line {line}\r\n").as_bytes());
+        }
+        let bottom = screen_text(&grid);
+
+        grid.scroll(2);
+        grid.scroll_to_bottom();
+
+        assert_eq!(grid.scrolled(), 0);
+        assert_eq!(screen_text(&grid), bottom);
     }
 
     #[test]

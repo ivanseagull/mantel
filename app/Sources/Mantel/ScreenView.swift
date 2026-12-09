@@ -2,7 +2,9 @@ import AppKit
 
 /// Draws one screen of the terminal, span by span.
 final class ScreenView: NSView {
-    private let metrics: ScreenMetrics
+    var metrics: ScreenMetrics {
+        didSet { needsDisplay = true }
+    }
 
     var screen: Screen? {
         didSet { needsDisplay = true }

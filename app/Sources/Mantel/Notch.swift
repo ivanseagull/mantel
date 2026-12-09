@@ -13,13 +13,19 @@ struct Notch {
 
     /// What is left of an open island once the header is taken out.
     var screenSize: NSSize {
-        NSSize(width: Notch.openSize.width, height: Notch.openSize.height - headerHeight)
+        NSSize(
+            width: min(Notch.openSize.width, room),
+            height: Notch.openSize.height - headerHeight
+        )
     }
 
     let width: CGFloat
     let height: CGFloat
+    /// The island cannot be wider than the display it hangs from.
+    let room: CGFloat
 
     init(screen: NSScreen) {
+        room = screen.frame.width
         let inset = screen.safeAreaInsets.top
 
         guard inset > 0,

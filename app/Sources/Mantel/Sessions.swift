@@ -62,7 +62,19 @@ final class Sessions {
         }
 
         for workspace in saved {
-            open(in: workspace.directory)?.title = workspace.name
+            let room = NSRect(origin: .zero, size: area)
+            // An older save has no arrangement, only the one directory.
+            guard let panes = workspace.panes,
+                  let layout = rebuild(panes, in: room),
+                  let tab = Tab(layout: layout)
+            else {
+                open(in: workspace.directory)?.title = workspace.name
+                continue
+            }
+
+            tab.title = workspace.name
+            tabs.append(tab)
+            current = tabs.count - 1
         }
         select(0)
     }
@@ -78,8 +90,33 @@ final class Sessions {
 
     func remember() {
         Workspaces.save(
-            tabs.map { Workspace(name: $0.title, directory: $0.focus.directory) }
+            tabs.map { Workspace(name: $0.title, panes: written($0.layout)) }
         )
+    }
+
+    private func written(_ layout: Layout) -> SavedPanes {
+        switch layout {
+        case .pane(let session):
+            .pane(session.directory)
+        case .split(let axis, let first, let second):
+            .split(axis, written(first), written(second))
+        }
+    }
+
+    /// Opens a shell per saved pane. A pane that will not start is skipped
+    /// rather than taking the rest of the arrangement with it.
+    private func rebuild(_ saved: SavedPanes, in rect: NSRect) -> Layout? {
+        switch saved {
+        case .pane(let directory):
+            return spawn(in: rect, at: directory).map { Layout.pane($0) }
+        case .split(let axis, let first, let second):
+            let halves = axis.halves(of: rect)
+            guard let left = rebuild(first, in: halves.first) else {
+                return rebuild(second, in: halves.second)
+            }
+            guard let right = rebuild(second, in: halves.second) else { return left }
+            return .split(axis, left, right)
+        }
     }
 
     @discardableResult

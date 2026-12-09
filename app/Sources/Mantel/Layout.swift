@@ -1,7 +1,7 @@
 import AppKit
 
 /// Which way a split divides the room it was given.
-enum Axis {
+enum Axis: Codable, Equatable {
     /// Side by side, with a line down the middle.
     case across
     /// One above the other.
@@ -109,6 +109,14 @@ final class Tab {
     init(session: TerminalSession) {
         layout = .pane(session)
         focus = session
+    }
+
+    /// A tab brought back from a saved arrangement.
+    init?(layout: Layout) {
+        guard let first = layout.sessions.first else { return nil }
+
+        self.layout = layout
+        focus = first
     }
 
     /// A tab is named after the pane in front, unless it was given a name.

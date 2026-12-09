@@ -7,6 +7,7 @@ enum Keys {
     enum Code {
         static let escape: UInt16 = 53
         static let q: UInt16 = 12
+        static let c: UInt16 = 8
         static let v: UInt16 = 9
         static let t: UInt16 = 17
         static let w: UInt16 = 13

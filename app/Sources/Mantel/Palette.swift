@@ -4,6 +4,7 @@ import AppKit
 enum Palette {
     static let foreground = NSColor(white: 0.93, alpha: 1)
     static let background = NSColor.black
+    static let selection = NSColor(srgbRed: 0.26, green: 0.34, blue: 0.48, alpha: 1)
 
     static func resolve(_ color: Color, fallback: NSColor) -> NSColor {
         switch color {

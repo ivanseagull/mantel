@@ -40,10 +40,29 @@ final class TerminalSession {
         try? terminal.resize(columns: metrics.columns, rows: metrics.rows)
     }
 
-    func scroll(_ lines: Int32) {
-        terminal.scroll(lines: lines)
+    func select(from: (row: UInt16, column: UInt16), to: (row: UInt16, column: UInt16)) {
+        terminal.selectFrom(row: from.row, column: from.column)
+        terminal.selectTo(row: to.row, column: to.column)
+        refresh()
+    }
+
+    func clearSelection() {
+        terminal.clearSelection()
+        refresh()
+    }
+
+    var selection: String? {
+        terminal.selection()
+    }
+
+    private func refresh() {
         screen = terminal.screen()
         onChange?()
+    }
+
+    func scroll(_ lines: Int32) {
+        terminal.scroll(lines: lines)
+        refresh()
     }
 
     func write(_ text: String) {

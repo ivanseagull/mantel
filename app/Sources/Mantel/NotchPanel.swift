@@ -52,6 +52,21 @@ final class NotchPanel: NSPanel {
         set { (contentView as? IslandView)?.onCommand = newValue }
     }
 
+    var onSelect: (((row: UInt16, column: UInt16), (row: UInt16, column: UInt16)) -> Void)? {
+        get { (contentView as? IslandView)?.onSelect }
+        set { (contentView as? IslandView)?.onSelect = newValue }
+    }
+
+    var onClearSelection: (() -> Void)? {
+        get { (contentView as? IslandView)?.onClearSelection }
+        set { (contentView as? IslandView)?.onClearSelection = newValue }
+    }
+
+    var onCopy: (() -> Void)? {
+        get { (contentView as? IslandView)?.onCopy }
+        set { (contentView as? IslandView)?.onCopy = newValue }
+    }
+
     func show(_ contents: Screen) {
         (contentView as? IslandView)?.show(contents)
     }

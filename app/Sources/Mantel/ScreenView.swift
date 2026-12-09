@@ -20,6 +20,18 @@ final class ScreenView: NSView {
         fatalError("the screen is built in code")
     }
 
+    /// The cell under a point of the view, clamped to the screen.
+    func cell(at point: NSPoint) -> (row: UInt16, column: UInt16) {
+        let rows = screen?.rows.count ?? 1
+        let row = (bounds.maxY - ScreenMetrics.padding - point.y) / metrics.lineHeight
+        let column = (point.x - ScreenMetrics.padding) / metrics.advance
+
+        return (
+            UInt16(min(max(row, 0), CGFloat(rows - 1))),
+            UInt16(max(column.rounded(.down), 0))
+        )
+    }
+
     override func draw(_ dirtyRect: NSRect) {
         guard let screen else { return }
 
@@ -66,10 +78,9 @@ final class ScreenView: NSView {
                             span.foreground,
                             fallback: Palette.foreground
                         ),
-                        .backgroundColor: Palette.resolve(
-                            span.background,
-                            fallback: .clear
-                        ),
+                        .backgroundColor: span.selected
+                            ? Palette.selection
+                            : Palette.resolve(span.background, fallback: .clear),
                     ]
                 )
             )

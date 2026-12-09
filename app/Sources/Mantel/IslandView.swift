@@ -16,6 +16,7 @@ final class IslandView: NSView {
     private var dragFrom: (row: UInt16, column: UInt16)?
     private var reporting = false
     private var settling = false
+    private var suspended = false
     private var pointer: Timer?
     private var shortcuts: Any?
 
@@ -101,6 +102,15 @@ final class IslandView: NSView {
         settle()
     }
 
+    /// Holds the island shut, for as long as a dialog is on screen. Fighting
+    /// a modal window over the order of windows never ends well.
+    func suspend(_ suspended: Bool) {
+        self.suspended = suspended
+        pinned = false
+        hovering = false
+        settle()
+    }
+
     /// Rechecks where the pointer is, for when something outside the island
     /// changed and the state may no longer hold.
     func reconsider() {
@@ -128,7 +138,9 @@ final class IslandView: NSView {
 
     // The pointer wins over the shell, and resting is what is left.
     func settle() {
-        let next: IslandState = if hovering || pinned {
+        let next: IslandState = if suspended {
+            .resting
+        } else if hovering || pinned {
             .open
         } else if reporting {
             .peek
@@ -190,7 +202,7 @@ final class IslandView: NSView {
     }
 
     private func follow() {
-        guard let window else { return }
+        guard let window, !suspended else { return }
 
         let local = convert(window.convertPoint(fromScreen: NSEvent.mouseLocation), from: nil)
         // A closed island is a thin strip and nobody aims at it precisely, an

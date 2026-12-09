@@ -4,6 +4,7 @@ import AppKit
 /// the layer rather than a resize of the window, which stutters.
 final class IslandView: NSView {
     private let island = CALayer()
+    private let dividers = CAShapeLayer()
     private let pill = PillLayer()
     private let settings = NSButton()
     private let strip = TabStrip()
@@ -50,6 +51,12 @@ final class IslandView: NSView {
         island.addSublayer(pill)
         layer?.addSublayer(island)
 
+        // Over the island and under the panes, which is where the gaps are.
+        dividers.strokeColor = NSColor(white: 1, alpha: 0.14).cgColor
+        dividers.fillColor = nil
+        dividers.lineWidth = Layout.divider
+        layer?.addSublayer(dividers)
+
         // The header strip beside the camera is the only room the island has
         // for controls.
         settings.image = NSImage(
@@ -72,6 +79,8 @@ final class IslandView: NSView {
         // One view per pane, kept around between redraws.
         while views.count < panes.count {
             let view = ScreenView(metrics: panes[views.count].metrics)
+            // A pane too small for its own text keeps it to itself.
+            view.clipsToBounds = true
             view.alphaValue = 0
             addSubview(view)
             views.append(view)
@@ -337,6 +346,17 @@ final class IslandView: NSView {
             onCommand?(.openSession)
         case Keys.Code.w:
             onCommand?(.closeSession)
+        case Keys.Code.d:
+            // The same key divides both ways, shift picks which.
+            onCommand?(.split(event.modifierFlags.contains(.shift) ? .down : .across))
+        case Keys.Code.left where event.modifierFlags.contains(.option):
+            onCommand?(.focusPane(.left))
+        case Keys.Code.right where event.modifierFlags.contains(.option):
+            onCommand?(.focusPane(.right))
+        case Keys.Code.up where event.modifierFlags.contains(.option):
+            onCommand?(.focusPane(.up))
+        case Keys.Code.down where event.modifierFlags.contains(.option):
+            onCommand?(.focusPane(.down))
         case let code where Keys.Code.digits.contains(code):
             onCommand?(.selectSession(Keys.Code.digits.firstIndex(of: code) ?? 0))
         default:
@@ -380,6 +400,7 @@ final class IslandView: NSView {
         pill.opacity = state == .open ? 0 : 1
         // Inside the transaction as well, so every piece moves as one.
         pill.place(height: shape.height, notchWidth: notch.width, open: state == .peek)
+        dividers.opacity = state == .open ? 1 : 0
         CATransaction.commit()
 
         // The terminal sits between the camera above and the sessions below.
@@ -448,10 +469,27 @@ final class IslandView: NSView {
 
     private func place() {
         let area = area
+        let line = CGMutablePath()
 
         for (view, pane) in zip(views, panes) {
-            view.frame = pane.rect.offsetBy(dx: area.minX, dy: area.minY)
+            let rect = pane.rect.offsetBy(dx: area.minX, dy: area.minY)
+            view.frame = rect
+
+            // An edge that is not an edge of the island is a divider.
+            if rect.maxX < area.maxX - Layout.divider / 2 {
+                line.move(to: CGPoint(x: rect.maxX + Layout.divider / 2, y: rect.minY))
+                line.addLine(to: CGPoint(x: rect.maxX + Layout.divider / 2, y: rect.maxY))
+            }
+            if rect.minY > area.minY + Layout.divider / 2 {
+                line.move(to: CGPoint(x: rect.minX, y: rect.minY - Layout.divider / 2))
+                line.addLine(to: CGPoint(x: rect.maxX, y: rect.minY - Layout.divider / 2))
+            }
         }
+
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        dividers.path = line
+        CATransaction.commit()
     }
 
     /// A pane without the keyboard is dimmed rather than hidden.

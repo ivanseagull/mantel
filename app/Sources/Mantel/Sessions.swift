@@ -62,12 +62,7 @@ final class Sessions {
         }
 
         for workspace in saved {
-            let tab = open()
-            tab?.title = workspace.name
-            if let directory = workspace.directory, directory != NSHomeDirectory() {
-                // A fresh shell starts at home, so it is walked where it was.
-                tab?.focus.write("cd \"\(directory)\" && clear\r")
-            }
+            open(in: workspace.directory)?.title = workspace.name
         }
         select(0)
     }
@@ -88,14 +83,57 @@ final class Sessions {
     }
 
     @discardableResult
-    func open() -> Tab? {
-        guard let session = spawn(in: NSRect(origin: .zero, size: area)) else { return nil }
+    func open(in directory: String? = nil) -> Tab? {
+        let room = NSRect(origin: .zero, size: area)
+        guard let session = spawn(in: room, at: directory) else { return nil }
 
         tabs.append(Tab(session: session))
         current = tabs.count - 1
         remember()
         onChange?()
         return tabs.last
+    }
+
+    /// Divides the pane in front, giving the new shell half of its room and
+    /// the directory it was standing in.
+    func divide(along axis: Axis) {
+        guard let tab else { return }
+
+        let room = divided.first { $0.session === tab.focus }?.rect
+            ?? NSRect(origin: .zero, size: area)
+        let half = axis.halves(of: room).second
+        // Below a certain size a shell has nowhere to print.
+        guard half.width >= 140, half.height >= 56 else { return }
+
+        guard let fresh = spawn(in: half, at: tab.focus.directory) else { return }
+
+        tab.divide(along: axis, with: fresh)
+        fit(area)
+        onChange?()
+    }
+
+    /// Hands the keyboard to the nearest pane that way.
+    func move(_ direction: Direction) {
+        guard let tab, let from = divided.first(where: { $0.session === tab.focus })?.rect else {
+            return
+        }
+
+        let reachable = divided.filter { pane in
+            switch direction {
+            case .left: pane.rect.midX < from.midX
+            case .right: pane.rect.midX > from.midX
+            case .up: pane.rect.midY > from.midY
+            case .down: pane.rect.midY < from.midY
+            }
+        }
+        let nearest = reachable.min {
+            hypot($0.rect.midX - from.midX, $0.rect.midY - from.midY)
+                < hypot($1.rect.midX - from.midX, $1.rect.midY - from.midY)
+        }
+
+        guard let nearest else { return }
+        tab.focus(nearest.session)
+        onChange?()
     }
 
     /// Closes the pane in front, and the tab with it if it was the last one.
@@ -140,8 +178,17 @@ final class Sessions {
         ScreenMetrics(size: rect.size, fontSize: Settings.shared.fontSize)
     }
 
-    private func spawn(in rect: NSRect) -> TerminalSession? {
-        guard let session = try? TerminalSession(metrics: metrics(of: rect)) else { return nil }
+    private func spawn(in rect: NSRect, at directory: String?) -> TerminalSession? {
+        // A directory that is gone takes the shell down with it, so a shell
+        // that cannot be put there starts at home instead.
+        let standing = directory.flatMap {
+            FileManager.default.fileExists(atPath: $0) ? $0 : nil
+        }
+
+        guard let session = try? TerminalSession(metrics: metrics(of: rect), directory: standing)
+        else {
+            return nil
+        }
 
         session.onChange = { [weak self, weak session] in
             guard let self, let session, self.tab?.layout.holds(session) == true else { return }

@@ -11,6 +11,11 @@ enum Keys {
         static let v: UInt16 = 9
         static let t: UInt16 = 17
         static let w: UInt16 = 13
+        static let d: UInt16 = 2
+        static let left: UInt16 = 123
+        static let right: UInt16 = 124
+        static let down: UInt16 = 125
+        static let up: UInt16 = 126
         /// One through nine, in the order they sit on the keyboard.
         static let digits: [UInt16] = [18, 19, 20, 21, 23, 22, 26, 28, 25]
     }

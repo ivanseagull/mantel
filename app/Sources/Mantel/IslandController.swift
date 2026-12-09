@@ -217,6 +217,8 @@ final class IslandController: NSObject, NSApplicationDelegate {
             case .openSession: sessions?.open()
             case .closeSession: sessions?.close()
             case .selectSession(let index): sessions?.select(index)
+            case .split(let axis): sessions?.divide(along: axis)
+            case .focusPane(let direction): sessions?.move(direction)
             }
         }
 

@@ -39,7 +39,11 @@ jobs:
             echo
             echo "macOS 14 and newer, Apple silicon: \`$(basename "${{ steps.package.outputs.image }}")\`"
             echo
-            echo "The build is not signed yet, so macOS refuses it on the first run. Open it once from the context menu, or run \`xattr -dr com.apple.quarantine /Applications/Mantel.app\`."
+            echo "The build is not signed yet, so macOS holds the first launch. Drag Mantel to Applications and take the quarantine flag off:"
+            echo
+            echo '```'
+            echo "xattr -dr com.apple.quarantine /Applications/Mantel.app"
+            echo '```'
           } >> release-notes.md
 
       - uses: softprops/action-gh-release@v2

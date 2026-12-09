@@ -11,6 +11,8 @@ final class IslandView: NSView {
         didSet { apply(state, animated: false) }
     }
 
+    var onInput: ((String) -> Void)?
+
     init(notch: Notch, metrics: ScreenMetrics) {
         self.notch = notch
         self.screen = ScreenView(metrics: metrics)
@@ -72,7 +74,30 @@ final class IslandView: NSView {
     }
 
     override func mouseExited(with event: NSEvent) {
+        // While the island holds the keyboard it stays open, pointer or not.
+        guard window?.isKeyWindow != true else { return }
         reach(.resting)
+    }
+
+    override var acceptsFirstResponder: Bool { true }
+
+    private var panel: NotchPanel? {
+        window as? NotchPanel
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        panel?.focus()
+    }
+
+    override func keyDown(with event: NSEvent) {
+        // Escape hands the keyboard back rather than reaching the shell.
+        if event.keyCode == 53 {
+            panel?.release()
+            return
+        }
+
+        guard let sequence = Keys.sequence(for: event) else { return }
+        onInput?(sequence)
     }
 
     private func apply(_ state: IslandState, animated: Bool) {

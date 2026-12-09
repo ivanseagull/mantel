@@ -7,6 +7,7 @@ final class IslandView: NSView {
     private let screen: ScreenView
     private let pill = PillLayer()
     private let settings = NSButton()
+    private let strip = TabStrip()
     private var state: IslandState = .resting
     private var hovering = false
     private var pinned = false
@@ -23,6 +24,7 @@ final class IslandView: NSView {
 
     var onInput: ((String) -> Void)?
     var onScroll: ((Int32) -> Void)?
+    var onCommand: ((IslandCommand) -> Void)?
 
     init(notch: Notch, metrics: ScreenMetrics) {
         self.notch = notch
@@ -53,6 +55,9 @@ final class IslandView: NSView {
         settings.action = #selector(IslandController.openSettings)
         settings.alphaValue = 0
         addSubview(settings)
+
+        strip.alphaValue = 0
+        addSubview(strip)
     }
 
     func show(_ contents: Screen) {
@@ -61,6 +66,20 @@ final class IslandView: NSView {
 
     func use(_ metrics: ScreenMetrics) {
         screen.metrics = metrics
+    }
+
+    func show(tabs names: [String], current: Int) {
+        strip.show(names, current: current)
+    }
+
+    var onSelectTab: ((Int) -> Void)? {
+        get { strip.onSelect }
+        set { strip.onSelect = newValue }
+    }
+
+    var onOpenTab: (() -> Void)? {
+        get { strip.onOpen }
+        set { strip.onOpen = newValue }
     }
 
     func show(_ status: Pill) {
@@ -239,13 +258,19 @@ final class IslandView: NSView {
         switch event.keyCode {
         case Keys.Code.q:
             NSApp.terminate(nil)
-            return true
         case Keys.Code.v:
             paste()
-            return true
+        case Keys.Code.t:
+            onCommand?(.openSession)
+        case Keys.Code.w:
+            onCommand?(.closeSession)
+        case let code where Keys.Code.digits.contains(code):
+            onCommand?(.selectSession(Keys.Code.digits.firstIndex(of: code) ?? 0))
         default:
             return false
         }
+
+        return true
     }
 
     private func paste() {
@@ -279,12 +304,18 @@ final class IslandView: NSView {
         pill.place(height: shape.height, notchWidth: notch.width, open: state == .peek)
         CATransaction.commit()
 
-        // The terminal starts below the camera, never behind it.
-        screen.frame = NSRect(
+        // The terminal sits between the camera above and the sessions below.
+        strip.frame = NSRect(
             x: shape.minX,
             y: shape.minY,
             width: shape.width,
-            height: max(shape.height - notch.headerHeight, 0)
+            height: Notch.tabsHeight
+        )
+        screen.frame = NSRect(
+            x: shape.minX,
+            y: shape.minY + Notch.tabsHeight,
+            width: shape.width,
+            height: max(shape.height - notch.headerHeight - Notch.tabsHeight, 0)
         )
 
         let side: CGFloat = 20
@@ -299,6 +330,7 @@ final class IslandView: NSView {
             context.duration = animated ? 0.2 : 0
             screen.animator().alphaValue = state == .open ? 1 : 0
             settings.animator().alphaValue = state == .open ? 1 : 0
+            strip.animator().alphaValue = state == .open ? 1 : 0
         }
 
     }

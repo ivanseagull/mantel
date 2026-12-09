@@ -2,6 +2,14 @@ import AppKit
 
 /// Turns a key press into the bytes a shell expects to read.
 enum Keys {
+    /// Physical keys, because a shortcut has to work on any layout and a
+    /// russian keyboard reports the letter under the key, not its label.
+    enum Code {
+        static let escape: UInt16 = 53
+        static let q: UInt16 = 12
+        static let v: UInt16 = 9
+    }
+
     static func sequence(for event: NSEvent) -> String? {
         if let special = special(event) {
             return special

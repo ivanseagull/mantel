@@ -6,11 +6,13 @@ final class IslandController: NSObject, NSApplicationDelegate {
     private var panel: NotchPanel?
     private var session: TerminalSession?
     private var pill = Pill()
+    private var statusItem: NSStatusItem?
     private var ticker: Timer?
     private var fade: Task<Void, Never>?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         place()
+        addStatusItem()
 
         // Plugging in a display, changing resolution or opening the lid all
         // move the notch out from under the panel.
@@ -25,6 +27,23 @@ final class IslandController: NSObject, NSApplicationDelegate {
 
     @objc private func screensChanged() {
         place()
+    }
+
+    // An app with no dock icon and no menu bar of its own needs somewhere to
+    // be quit from.
+    private func addStatusItem() {
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        let symbol = NSImage(systemSymbolName: "terminal", accessibilityDescription: "Mantel")
+        item.button?.image = symbol
+        // A missing symbol would leave an invisible button behind.
+        if symbol == nil {
+            item.button?.title = "Mantel"
+        }
+        // A crowded menu bar can park this behind the camera, which is why the
+        // island carries the same menu itself.
+        item.menu = IslandMenu.make()
+
+        statusItem = item
     }
 
     private func place() {

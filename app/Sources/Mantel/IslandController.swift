@@ -157,6 +157,9 @@ final class IslandController: NSObject, NSApplicationDelegate {
         panel.onOpenTab = { [weak sessions] in
             sessions?.open()
         }
+        panel.onRenameTab = { [weak sessions] index, name in
+            sessions?.rename(index, to: name)
+        }
         panel.onCommand = { [weak sessions] command in
             switch command {
             case .openSession: sessions?.open()
@@ -165,7 +168,7 @@ final class IslandController: NSObject, NSApplicationDelegate {
             }
         }
 
-        sessions.open()
+        sessions.restore()
         self.sessions = sessions
     }
 }

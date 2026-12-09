@@ -8,8 +8,17 @@ final class TerminalSession {
     private let pty = DispatchQueue(label: "com.ivanseagull.mantel.pty")
 
     private(set) var screen: Screen
-    /// What the tab calls this session: where it is, or what it says it is.
-    private(set) var name = "zsh"
+    /// What the tab calls this session: the name it was given, or where it is.
+    var title: String? {
+        didSet { onChange?() }
+    }
+
+    private(set) var place = "zsh"
+    private(set) var directory: String?
+
+    var name: String {
+        title ?? place
+    }
     var onChange: (() -> Void)?
     var onEvent: ((CommandEvent) -> Void)?
 
@@ -44,15 +53,16 @@ final class TerminalSession {
     private func rename(after event: CommandEvent) {
         switch event {
         case .directoryChanged(let path):
+            directory = path
             // Home is where a shell starts, and it is called ~ everywhere else.
-            name = path == NSHomeDirectory()
+            place = path == NSHomeDirectory()
                 ? "~"
                 : URL(fileURLWithPath: path).lastPathComponent
         case .titleChanged(let title):
             // A title only wins while the shell has not said where it is, as
             // that is how an ssh session names itself.
-            if name == "zsh", !title.isEmpty {
-                name = title
+            if place == "zsh", !title.isEmpty {
+                place = title
             }
         default:
             break

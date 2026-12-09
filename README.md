@@ -6,6 +6,14 @@ pressing the shortcut, pulls a full terminal down over whatever is on screen.
 
 macOS 14 and newer, Apple silicon.
 
+## Install
+
+[Download the disk image](https://github.com/ivanseagull/mantel/releases/latest)
+and drag Mantel to Applications. The build is not signed yet, so macOS holds
+the first launch until the quarantine flag is off:
+
+    xattr -dr com.apple.quarantine /Applications/Mantel.app
+
 ## What it does
 
 - Runs your login shell, with your zsh config, oh-my-zsh and powerlevel10k
@@ -64,7 +72,7 @@ mark for.
 
 ## Status
 
-Early. It works, it is not packaged, and there is no release yet.
+Early. It works and it is released, the build is not signed yet.
 
 ## License
 

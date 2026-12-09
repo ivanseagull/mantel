@@ -241,7 +241,9 @@ mod tests {
         let command = login_shell(Some("/usr/local"));
 
         assert_eq!(
-            command.get_cwd().map(|cwd| cwd.to_string_lossy().into_owned()),
+            command
+                .get_cwd()
+                .map(|cwd| cwd.to_string_lossy().into_owned()),
             Some("/usr/local".to_owned())
         );
     }
@@ -251,7 +253,9 @@ mod tests {
         let command = login_shell(None);
 
         assert_eq!(
-            command.get_cwd().map(|cwd| cwd.to_string_lossy().into_owned()),
+            command
+                .get_cwd()
+                .map(|cwd| cwd.to_string_lossy().into_owned()),
             std::env::var("HOME").ok()
         );
     }

@@ -9,6 +9,8 @@ enum IslandState {
 /// the person is actually working in. It stays the size of the open island and
 /// lets the layer inside do the growing.
 final class NotchPanel: NSPanel {
+    let metrics = ScreenMetrics(size: Notch.openSize)
+
     init(screen: NSScreen, notch: Notch) {
         super.init(
             contentRect: .zero,
@@ -25,8 +27,12 @@ final class NotchPanel: NSPanel {
         level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1)
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
 
-        contentView = IslandView(notch: notch)
+        contentView = IslandView(notch: notch, metrics: metrics)
         settle(on: screen, notch: notch)
+    }
+
+    func show(_ contents: Screen) {
+        (contentView as? IslandView)?.show(contents)
     }
 
     // A borderless panel refuses keys by default, and the console will need them.

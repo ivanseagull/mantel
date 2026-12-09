@@ -36,7 +36,18 @@ pub struct PtySession {
 impl PtySession {
     /// Starts the user's login shell, the way a terminal emulator would.
     pub fn spawn(size: GridSize) -> Result<Self, SessionError> {
-        Self::spawn_command(login_shell(), size)
+        Self::spawn_with(size, &[])
+    }
+
+    /// The same shell with extra environment, which is how shell integration
+    /// gets in without typing anything into the session.
+    pub fn spawn_with(size: GridSize, env: &[(String, String)]) -> Result<Self, SessionError> {
+        let mut command = login_shell();
+        for (name, value) in env {
+            command.env(name, value);
+        }
+
+        Self::spawn_command(command, size)
     }
 
     pub fn spawn_command(command: CommandBuilder, size: GridSize) -> Result<Self, SessionError> {

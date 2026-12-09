@@ -8,24 +8,23 @@ final class TerminalSession {
     private let pty = DispatchQueue(label: "com.ivanseagull.mantel.pty")
 
     private(set) var screen: Screen
+    /// What the tab calls this session: where it is, or what it says it is.
+    private(set) var name = "zsh"
     var onChange: (() -> Void)?
     var onEvent: ((CommandEvent) -> Void)?
 
-    init(metrics: ScreenMetrics) throws {
-        terminal = try Terminal.open(columns: metrics.columns, rows: metrics.rows)
-        screen = terminal.screen()
-        read()
-        loadPlugin()
+    var isAlive: Bool {
+        terminal.isAlive()
     }
 
-    // The marks the pill lives on come from the plugin, and asking people to
-    // edit their zshrc before the app does anything would be rude.
-    private func loadPlugin() {
-        guard let plugin = Bundle.main.url(forResource: "mantel", withExtension: "zsh") else {
-            return
-        }
-
-        write(" source \"\(plugin.path)\" && clear\n")
+    init(metrics: ScreenMetrics) throws {
+        terminal = try Terminal.open(
+            columns: metrics.columns,
+            rows: metrics.rows,
+            environment: ShellIntegration.environment()
+        )
+        screen = terminal.screen()
+        read()
     }
 
     func fit(_ metrics: ScreenMetrics) {
@@ -42,6 +41,24 @@ final class TerminalSession {
         try? terminal.write(bytes: Data(text.utf8))
     }
 
+    private func rename(after event: CommandEvent) {
+        switch event {
+        case .directoryChanged(let path):
+            // Home is where a shell starts, and it is called ~ everywhere else.
+            name = path == NSHomeDirectory()
+                ? "~"
+                : URL(fileURLWithPath: path).lastPathComponent
+        case .titleChanged(let title):
+            // A title only wins while the shell has not said where it is, as
+            // that is how an ssh session names itself.
+            if name == "zsh", !title.isEmpty {
+                name = title
+            }
+        default:
+            break
+        }
+    }
+
     private func read() {
         let terminal = terminal
 
@@ -55,7 +72,10 @@ final class TerminalSession {
 
                 if !events.isEmpty {
                     Task { @MainActor [weak self] in
-                        events.forEach { self?.onEvent?($0) }
+                        for event in events {
+                            self?.rename(after: event)
+                            self?.onEvent?(event)
+                        }
                     }
                 }
 

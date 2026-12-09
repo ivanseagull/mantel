@@ -8,6 +8,8 @@
     <string>Mantel</string>
     <key>CFBundleIdentifier</key>
     <string>com.ivanseagull.mantel</string>
+    <key>CFBundleIconFile</key>
+    <string>Mantel</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>

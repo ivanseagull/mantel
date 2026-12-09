@@ -14,11 +14,18 @@ final class TabStrip: NSView, NSTextFieldDelegate {
     var onOpen: (() -> Void)?
     var onRename: ((Int, String) -> Void)?
 
+    private static let plate = NSColor(white: 0.07, alpha: 1)
+
+    /// The strip is part of the island, so it fades with it.
+    func use(opacity: CGFloat) {
+        layer?.backgroundColor = TabStrip.plate.withAlphaComponent(opacity).cgColor
+    }
+
     override init(frame: NSRect) {
         super.init(frame: frame)
 
         wantsLayer = true
-        layer?.backgroundColor = NSColor(white: 0.07, alpha: 1).cgColor
+        layer?.backgroundColor = TabStrip.plate.cgColor
 
         // A hairline is enough to tell the strip apart from the terminal.
         edge.backgroundColor = NSColor(white: 0.16, alpha: 1).cgColor

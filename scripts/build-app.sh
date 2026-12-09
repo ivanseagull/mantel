@@ -9,8 +9,10 @@ bundle="$root/build/Mantel.app"
 "$root/scripts/build-core.sh" "$profile"
 
 rm -rf "$bundle"
-mkdir -p "$bundle/Contents/MacOS"
+mkdir -p "$bundle/Contents/MacOS" "$bundle/Contents/Resources"
 cp "$root/app/Info.plist" "$bundle/Contents/Info.plist"
+# The app carries the shell plugin, so the pill works without touching zshrc.
+cp "$root/shell/mantel.zsh" "$bundle/Contents/Resources/mantel.zsh"
 
 # The generated bridge compiles into the app rather than into a module of its own.
 swiftc \

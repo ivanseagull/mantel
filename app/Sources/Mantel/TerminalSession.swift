@@ -9,11 +9,23 @@ final class TerminalSession {
 
     private(set) var screen: Screen
     var onChange: (() -> Void)?
+    var onEvent: ((CommandEvent) -> Void)?
 
     init(metrics: ScreenMetrics) throws {
         terminal = try Terminal.open(columns: metrics.columns, rows: metrics.rows)
         screen = terminal.screen()
         read()
+        loadPlugin()
+    }
+
+    // The marks the pill lives on come from the plugin, and asking people to
+    // edit their zshrc before the app does anything would be rude.
+    private func loadPlugin() {
+        guard let plugin = Bundle.main.url(forResource: "mantel", withExtension: "zsh") else {
+            return
+        }
+
+        write(" source \"\(plugin.path)\" && clear\n")
     }
 
     func write(_ text: String) {
@@ -29,7 +41,13 @@ final class TerminalSession {
             while terminal.isAlive() {
                 // A poll blocks until the shell says something, so this loop
                 // costs nothing while nothing happens.
-                _ = terminal.poll(timeoutMs: 50)
+                let events = terminal.poll(timeoutMs: 50)
+
+                if !events.isEmpty {
+                    Task { @MainActor [weak self] in
+                        events.forEach { self?.onEvent?($0) }
+                    }
+                }
 
                 let revision = terminal.revision()
                 guard revision != drawn else { continue }

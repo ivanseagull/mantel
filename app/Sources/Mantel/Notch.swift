@@ -5,6 +5,9 @@ struct Notch {
     /// How big the island grows once it is open.
     static let openSize = NSSize(width: 620, height: 340)
 
+    /// How far the pill reaches past the notch on each side.
+    static let peekMargin: CGFloat = 150
+
     let width: CGFloat
     let height: CGFloat
 

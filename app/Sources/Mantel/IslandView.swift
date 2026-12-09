@@ -6,6 +6,7 @@ final class IslandView: NSView {
     private let island = CALayer()
     private let screen: ScreenView
     private let pill = PillLayer()
+    private let settings = NSButton()
     private var state: IslandState = .resting
     private var hovering = false
     private var pinned = false
@@ -40,6 +41,18 @@ final class IslandView: NSView {
 
         screen.alphaValue = 0
         addSubview(screen)
+
+        // The header strip beside the camera is the only room the island has
+        // for controls.
+        settings.image = NSImage(
+            systemSymbolName: "gearshape",
+            accessibilityDescription: "Settings"
+        )
+        settings.isBordered = false
+        settings.contentTintColor = NSColor(white: 0.65, alpha: 1)
+        settings.action = #selector(IslandController.openSettings)
+        settings.alphaValue = 0
+        addSubview(settings)
     }
 
     func show(_ contents: Screen) {
@@ -120,11 +133,15 @@ final class IslandView: NSView {
     // hole that clicks fall through.
     override func hitTest(_ point: NSPoint) -> NSView? {
         let local = convert(point, from: superview)
-        return shape(for: state).contains(local) ? self : nil
+        guard shape(for: state).contains(local) else { return nil }
+
+        // Inside the island the buttons come first.
+        return super.hitTest(point)
     }
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
+        settings.target = NSApp.delegate
         pointer?.invalidate()
         guard window != nil else { return }
 
@@ -189,7 +206,11 @@ final class IslandView: NSView {
     }
 
     override func rightMouseDown(with event: NSEvent) {
-        NSMenu.popUpContextMenu(IslandMenu.make(), with: event, for: self)
+        NSMenu.popUpContextMenu(
+            IslandMenu.make(settings: NSApp.delegate),
+            with: event,
+            for: self
+        )
     }
 
     override func keyDown(with event: NSEvent) {
@@ -266,9 +287,18 @@ final class IslandView: NSView {
             height: max(shape.height - notch.headerHeight, 0)
         )
 
+        let side: CGFloat = 20
+        settings.frame = NSRect(
+            x: shape.maxX - side - 14,
+            y: shape.maxY - notch.headerHeight + (notch.headerHeight - side) / 2,
+            width: side,
+            height: side
+        )
+
         NSAnimationContext.runAnimationGroup { context in
             context.duration = animated ? 0.2 : 0
             screen.animator().alphaValue = state == .open ? 1 : 0
+            settings.animator().alphaValue = state == .open ? 1 : 0
         }
 
     }

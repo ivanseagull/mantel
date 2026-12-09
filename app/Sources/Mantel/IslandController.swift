@@ -9,6 +9,7 @@ final class IslandController: NSObject, NSApplicationDelegate {
     private var pill = Pill()
     private var statusItem: NSStatusItem?
     private var hotkey: Hotkey?
+    private let settings = SettingsWindow()
     private var ticker: Timer?
     private var fade: Task<Void, Never>?
 
@@ -16,14 +17,13 @@ final class IslandController: NSObject, NSApplicationDelegate {
         place()
         addStatusItem()
 
-        // Command shift return, close enough to a terminal shortcut and far
-        // enough from anything else.
-        hotkey = Hotkey(
-            keyCode: UInt32(kVK_Return),
-            modifiers: UInt32(cmdKey | shiftKey)
-        ) { [weak self] in
-            Task { @MainActor in self?.panel?.toggle() }
+        // A changed font or shortcut has to reach a running island.
+        Settings.shared.onChange = { [weak self] in
+            self?.place()
+            self?.registerHotkey()
         }
+
+        registerHotkey()
 
         // Plugging in a display, changing resolution or opening the lid all
         // move the notch out from under the panel.
@@ -35,6 +35,17 @@ final class IslandController: NSObject, NSApplicationDelegate {
         )
     }
 
+
+    @objc func openSettings() {
+        settings.show()
+    }
+
+    private func registerHotkey() {
+        let shortcut = Settings.shared.hotkey
+        hotkey = Hotkey(keyCode: shortcut.keyCode, modifiers: shortcut.modifiers) { [weak self] in
+            Task { @MainActor in self?.panel?.toggle() }
+        }
+    }
 
     @objc private func screensChanged() {
         place()
@@ -52,7 +63,7 @@ final class IslandController: NSObject, NSApplicationDelegate {
         }
         // A crowded menu bar can park this behind the camera, which is why the
         // island carries the same menu itself.
-        item.menu = IslandMenu.make()
+        item.menu = IslandMenu.make(settings: self)
 
         statusItem = item
     }

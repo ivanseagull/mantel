@@ -61,7 +61,7 @@ final class ScreenView: NSView {
                 NSAttributedString(
                     string: span.text,
                     attributes: [
-                        .font: ScreenMetrics.font,
+                        .font: metrics.font,
                         .foregroundColor: Palette.resolve(
                             span.foreground,
                             fallback: Palette.foreground

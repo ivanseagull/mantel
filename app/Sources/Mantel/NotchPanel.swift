@@ -16,7 +16,7 @@ final class NotchPanel: NSPanel {
     init(screen: NSScreen, notch: Notch) {
         // The notch eats the top of the island, so the grid is sized to what
         // is left under it.
-        metrics = ScreenMetrics(size: notch.screenSize)
+        metrics = ScreenMetrics(size: notch.screenSize, fontSize: Settings.shared.fontSize)
 
         super.init(
             contentRect: .zero,
@@ -87,7 +87,7 @@ final class NotchPanel: NSPanel {
 
     func settle(on screen: NSScreen, notch: Notch) {
         // Another display means another notch, and a grid of another size.
-        metrics = ScreenMetrics(size: notch.screenSize)
+        metrics = ScreenMetrics(size: notch.screenSize, fontSize: Settings.shared.fontSize)
         (contentView as? IslandView)?.notch = notch
         (contentView as? IslandView)?.use(metrics)
 

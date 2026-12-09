@@ -5,6 +5,9 @@ import AppKit
 final class IslandController: NSObject, NSApplicationDelegate {
     private var panel: NotchPanel?
     private var session: TerminalSession?
+    private var pill = Pill()
+    private var ticker: Timer?
+    private var fade: Task<Void, Never>?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         place()
@@ -38,12 +41,62 @@ final class IslandController: NSObject, NSApplicationDelegate {
         }
     }
 
+    private func took(_ event: CommandEvent) {
+        switch event {
+        case .commandLine(let text):
+            pill.command = text
+        case .started:
+            pill.outcome = .running
+            pill.startedAt = Date()
+            show(forAWhile: false)
+        case .finished(let exit, let tookMs):
+            pill.took = Double(tookMs) / 1000
+            pill.outcome = switch exit {
+            case 0: .ok
+            case .some(let code): .failed(code)
+            case nil: .stopped
+            }
+            show(forAWhile: true)
+        default:
+            break
+        }
+
+        panel?.show(pill)
+    }
+
+    /// A running command keeps the pill up and ticking, a finished one leaves
+    /// it on screen just long enough to be read.
+    private func show(forAWhile: Bool) {
+        panel?.report(true)
+        fade?.cancel()
+        ticker?.invalidate()
+
+        if forAWhile {
+            fade = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(2.5))
+                guard !Task.isCancelled else { return }
+                self?.panel?.report(false)
+            }
+            return
+        }
+
+        ticker = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, self.pill.isRunning else { return }
+                self.panel?.show(self.pill)
+            }
+        }
+    }
+
     private func open(in panel: NotchPanel) {
         guard let session = try? TerminalSession(metrics: panel.metrics) else { return }
 
         session.onChange = { [weak panel, weak session] in
             guard let panel, let session else { return }
             panel.show(session.screen)
+        }
+        session.onEvent = { [weak self] event in
+            self?.took(event)
         }
         panel.show(session.screen)
         panel.onInput = { [weak session] keys in

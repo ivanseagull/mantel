@@ -5,7 +5,12 @@ import AppKit
 final class IslandView: NSView {
     private let island = CALayer()
     private let screen: ScreenView
+    private let pill = PillLayer()
     private var state: IslandState = .resting
+    private var hovering = false
+    private var reporting = false
+    private var settling = false
+    private var pointer: Timer?
 
     var notch: Notch {
         didSet { apply(state, animated: false) }
@@ -22,15 +27,35 @@ final class IslandView: NSView {
         island.backgroundColor = NSColor.black.cgColor
         // A square top, because the island hangs off the edge of the screen.
         island.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner]
+        // Everything inside is cut off by the island, which is what lets the
+        // pill slide out of sight under the notch.
+        island.masksToBounds = true
+        island.addSublayer(pill)
         layer?.addSublayer(island)
 
-        // The text only exists while the island is open, so it fades with it.
         screen.alphaValue = 0
         addSubview(screen)
     }
 
     func show(_ contents: Screen) {
         screen.screen = contents
+    }
+
+    func show(_ status: Pill) {
+        pill.show(status)
+    }
+
+    /// Rechecks where the pointer is, for when something outside the island
+    /// changed and the state may no longer hold.
+    func reconsider() {
+        follow()
+        settle()
+    }
+
+    /// True while the shell has something worth saying.
+    func report(_ reporting: Bool) {
+        self.reporting = reporting
+        settle()
     }
 
     @available(*, unavailable)
@@ -42,6 +67,32 @@ final class IslandView: NSView {
         guard state != self.state else { return }
         self.state = state
         apply(state, animated: true)
+    }
+
+    // The pointer wins over the shell, and resting is what is left.
+    func settle() {
+        let next: IslandState = if hovering {
+            .open
+        } else if reporting {
+            .peek
+        } else {
+            .resting
+        }
+
+        // Handing the keyboard back makes the panel resign, which lands right
+        // back here, so the state moves first and reentry stops at the guard.
+        guard next != state, !settling else { return }
+        settling = true
+        defer { settling = false }
+
+        let previous = state
+        reach(next)
+
+        if next == .open {
+            panel?.focus()
+        } else if previous == .open {
+            panel?.release()
+        }
     }
 
     override func layout() {
@@ -56,37 +107,36 @@ final class IslandView: NSView {
         return shape(for: state).contains(local) ? self : nil
     }
 
-    override func updateTrackingAreas() {
-        super.updateTrackingAreas()
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        pointer?.invalidate()
+        guard window != nil else { return }
 
-        trackingAreas.forEach(removeTrackingArea)
-        addTrackingArea(
-            NSTrackingArea(
-                rect: shape(for: state),
-                options: [.mouseEnteredAndExited, .activeAlways],
-                owner: self
-            )
-        )
+        // The menu bar swallows mouse events near the top of the screen, so
+        // the pointer is asked where it is instead of waiting to be told.
+        pointer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.follow() }
+        }
     }
 
-    override func mouseEntered(with event: NSEvent) {
-        reach(.open)
-    }
+    private func follow() {
+        guard let window else { return }
 
-    override func mouseExited(with event: NSEvent) {
-        // While the island holds the keyboard it stays open, pointer or not.
-        guard window?.isKeyWindow != true else { return }
-        reach(.resting)
+        let local = convert(window.convertPoint(fromScreen: NSEvent.mouseLocation), from: nil)
+        // A closed island is a thin strip and nobody aims at it precisely, an
+        // open one keeps a margin so the edge does not flicker.
+        let slack: CGFloat = state == .resting ? 6 : 12
+        let inside = shape(for: state).insetBy(dx: -slack, dy: -slack).contains(local)
+        guard inside != hovering else { return }
+
+        hovering = inside
+        settle()
     }
 
     override var acceptsFirstResponder: Bool { true }
 
     private var panel: NotchPanel? {
         window as? NotchPanel
-    }
-
-    override func mouseDown(with event: NSEvent) {
-        panel?.focus()
     }
 
     override func keyDown(with event: NSEvent) {
@@ -114,20 +164,55 @@ final class IslandView: NSView {
         island.frame = shape
         // A notch has no height to round, an open island has plenty.
         island.cornerRadius = min(26, shape.height / 3)
+        // The pill keeps its width and stays centred on the island, so the
+        // halves can travel into the notch instead of being clipped away.
+        pill.position = CGPoint(x: shape.width / 2, y: shape.height / 2)
+        // An open island shows the shell itself, and has no use for the pill.
+        pill.opacity = state == .open ? 0 : 1
+        // Inside the transaction as well, so every piece moves as one.
+        pill.place(height: shape.height, notchWidth: notch.width, open: state == .peek)
         CATransaction.commit()
 
         screen.frame = shape
+
         NSAnimationContext.runAnimationGroup { context in
             context.duration = animated ? 0.2 : 0
             screen.animator().alphaValue = state == .open ? 1 : 0
         }
 
-        updateTrackingAreas()
+    }
+
+    // AppKit turns implicit animations off on a layer it backs a view with, so
+    // every move of one has to be spelled out.
+    private func set(
+        _ layer: CALayer?,
+        _ keyPath: String,
+        to value: Any,
+        over duration: CFTimeInterval,
+        timing: CAMediaTimingFunction
+    ) {
+        guard let layer else { return }
+
+        if duration > 0 {
+            let animation = CABasicAnimation(keyPath: keyPath)
+            animation.fromValue = layer.presentation()?.value(forKeyPath: keyPath)
+                ?? layer.value(forKeyPath: keyPath)
+            animation.toValue = value
+            animation.duration = duration
+            animation.timingFunction = timing
+            layer.add(animation, forKey: keyPath)
+        }
+
+        layer.setValue(value, forKeyPath: keyPath)
     }
 
     private func shape(for state: IslandState) -> NSRect {
         let size = switch state {
         case .resting: NSSize(width: notch.width, height: notch.height)
+        case .peek: NSSize(
+            width: min(notch.width + Notch.peekMargin * 2, bounds.width),
+            height: notch.height
+        )
         case .open: NSSize(width: min(Notch.openSize.width, bounds.width), height: Notch.openSize.height)
         }
 

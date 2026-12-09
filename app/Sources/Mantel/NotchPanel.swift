@@ -2,6 +2,8 @@ import AppKit
 
 enum IslandState {
     case resting
+    /// Wide enough to say what is running, still thin enough to ignore.
+    case peek
     case open
 }
 
@@ -40,6 +42,14 @@ final class NotchPanel: NSPanel {
         (contentView as? IslandView)?.show(contents)
     }
 
+    func show(_ pill: Pill) {
+        (contentView as? IslandView)?.show(pill)
+    }
+
+    func report(_ reporting: Bool) {
+        (contentView as? IslandView)?.report(reporting)
+    }
+
     /// Taking the keyboard means taking activation, since only the active app
     /// owns a key window.
     func focus() {
@@ -50,12 +60,13 @@ final class NotchPanel: NSPanel {
 
     func release() {
         NSApp.deactivate()
-        resignKey()
     }
 
     override func resignKey() {
         super.resignKey()
-        (contentView as? IslandView)?.reach(.resting)
+        // The menu bar takes the keyboard back whenever the pointer nears the
+        // top of the screen, so losing it is not a reason to close anything.
+        (contentView as? IslandView)?.reconsider()
     }
 
     // A borderless panel refuses keys by default, and the console will need them.

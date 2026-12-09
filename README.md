@@ -1,6 +1,4 @@
-<img src="docs/icon.svg" width="120" alt="">
-
-# Mantel
+# <img src="docs/icon.svg" width="34" alt=""> Mantel
 
 A terminal that lives in the MacBook notch. While a command runs, the notch
 widens into a pill that says what is running and how it ended. Hovering it, or

@@ -2,7 +2,8 @@
 
 use alacritty_terminal::Term;
 use alacritty_terminal::grid::{Dimensions, Row as GridRow};
-use alacritty_terminal::index::{Column, Line};
+use alacritty_terminal::index::{Column, Line, Point};
+use alacritty_terminal::selection::SelectionRange;
 use alacritty_terminal::term::TermMode;
 use alacritty_terminal::term::cell::{Cell, Flags};
 use alacritty_terminal::vte::ansi::Color as TerminalColor;
@@ -25,6 +26,7 @@ pub struct Span {
     pub foreground: Color,
     pub background: Color,
     pub style: Style,
+    pub selected: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -60,8 +62,12 @@ pub(crate) fn capture<T>(term: &Term<T>) -> Screen {
     let grid = term.grid();
     // Scrolling back moves the window up the buffer, it does not move the text.
     let offset = grid.display_offset() as i32;
+    let selection = term
+        .selection
+        .as_ref()
+        .and_then(|selection| selection.to_range(term));
     let rows = (0..term.screen_lines() as i32)
-        .map(|line| row(&grid[Line(line - offset)]))
+        .map(|line| row(&grid[Line(line - offset)], Line(line - offset), selection))
         .collect();
 
     // An application that hides the cursor means it, vim and fzf both do, and
@@ -77,7 +83,7 @@ pub(crate) fn capture<T>(term: &Term<T>) -> Screen {
     Screen { rows, cursor }
 }
 
-fn row(cells: &GridRow<Cell>) -> Row {
+fn row(cells: &GridRow<Cell>, line: Line, selection: Option<SelectionRange>) -> Row {
     let mut spans: Vec<Span> = Vec::new();
 
     for column in 0..cells.len() {
@@ -95,6 +101,8 @@ fn row(cells: &GridRow<Cell>) -> Row {
             foreground: color(cell.fg),
             background: color(cell.bg),
             style: style(cell.flags),
+            selected: selection
+                .is_some_and(|range| range.contains(Point::new(line, Column(column)))),
         };
 
         let current = match spans.last_mut() {
@@ -117,6 +125,7 @@ impl Span {
         self.foreground == other.foreground
             && self.background == other.background
             && self.style == other.style
+            && self.selected == other.selected
     }
 }
 
@@ -227,6 +236,44 @@ mod tests {
         grid.feed(b"\x1b[?25l");
 
         assert_eq!(grid.screen().cursor, None);
+    }
+
+    #[test]
+    fn a_selection_marks_the_spans_it_covers() {
+        let mut grid = grid(20, 2);
+        grid.feed(b"hello world");
+
+        grid.select_from(0, 0);
+        grid.select_to(0, 4);
+
+        let spans = &grid.screen().rows[0].spans;
+        assert!(spans[0].selected);
+        assert_eq!(spans[0].text, "hello");
+        assert!(!spans[1].selected);
+    }
+
+    #[test]
+    fn a_selection_reads_back_as_text() {
+        let mut grid = grid(20, 2);
+        grid.feed(b"hello world");
+
+        grid.select_from(0, 6);
+        grid.select_to(0, 10);
+
+        assert_eq!(grid.selection().as_deref(), Some("world"));
+    }
+
+    #[test]
+    fn clearing_a_selection_leaves_nothing_marked() {
+        let mut grid = grid(20, 2);
+        grid.feed(b"hello");
+        grid.select_from(0, 0);
+        grid.select_to(0, 4);
+
+        grid.clear_selection();
+
+        assert_eq!(grid.selection(), None);
+        assert!(!grid.screen().rows[0].spans[0].selected);
     }
 
     #[test]

@@ -28,6 +28,7 @@ pub struct Span {
     pub foreground: Color,
     pub background: Color,
     pub style: Style,
+    pub selected: bool,
 }
 
 #[derive(uniffi::Enum)]
@@ -108,6 +109,22 @@ impl Terminal {
     /// Moves the view up the scrollback, positive is back in time.
     pub fn scroll(&self, lines: i32) {
         self.locked().scroll(lines);
+    }
+
+    pub fn select_from(&self, row: u16, column: u16) {
+        self.locked().select_from(row, column);
+    }
+
+    pub fn select_to(&self, row: u16, column: u16) {
+        self.locked().select_to(row, column);
+    }
+
+    pub fn clear_selection(&self) {
+        self.locked().clear_selection();
+    }
+
+    pub fn selection(&self) -> Option<String> {
+        self.locked().selection()
     }
 
     pub fn screen(&self) -> Screen {
@@ -202,6 +219,7 @@ impl From<mantel_core::Span> for Span {
             text: span.text,
             foreground: Color::from(span.foreground),
             background: Color::from(span.background),
+            selected: span.selected,
             style: Style {
                 bold: span.style.bold,
                 dim: span.style.dim,

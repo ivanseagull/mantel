@@ -28,6 +28,10 @@ final class TerminalSession {
         write(" source \"\(plugin.path)\" && clear\n")
     }
 
+    func fit(_ metrics: ScreenMetrics) {
+        try? terminal.resize(columns: metrics.columns, rows: metrics.rows)
+    }
+
     func write(_ text: String) {
         try? terminal.write(bytes: Data(text.utf8))
     }

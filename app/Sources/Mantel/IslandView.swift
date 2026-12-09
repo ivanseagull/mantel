@@ -43,6 +43,10 @@ final class IslandView: NSView {
         screen.screen = contents
     }
 
+    func use(_ metrics: ScreenMetrics) {
+        screen.metrics = metrics
+    }
+
     func show(_ status: Pill) {
         pill.show(status)
     }

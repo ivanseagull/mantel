@@ -63,6 +63,7 @@ final class IslandController: NSObject, NSApplicationDelegate {
 
         if let panel {
             panel.settle(on: screen, notch: notch)
+            session?.fit(panel.metrics)
         } else {
             let panel = NotchPanel(screen: screen, notch: notch)
             panel.orderFrontRegardless()

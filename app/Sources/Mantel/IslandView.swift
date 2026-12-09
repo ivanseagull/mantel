@@ -8,6 +8,7 @@ final class IslandView: NSView {
     private let pill = PillLayer()
     private var state: IslandState = .resting
     private var hovering = false
+    private var pinned = false
     private var reporting = false
     private var settling = false
     private var pointer: Timer?
@@ -46,9 +47,16 @@ final class IslandView: NSView {
         pill.show(status)
     }
 
+    /// Opens the island without a pointer, or closes one opened that way.
+    func toggle() {
+        pinned.toggle()
+        settle()
+    }
+
     /// Rechecks where the pointer is, for when something outside the island
     /// changed and the state may no longer hold.
     func reconsider() {
+        pinned = false
         follow()
         settle()
     }
@@ -72,7 +80,7 @@ final class IslandView: NSView {
 
     // The pointer wins over the shell, and resting is what is left.
     func settle() {
-        let next: IslandState = if hovering {
+        let next: IslandState = if hovering || pinned {
             .open
         } else if reporting {
             .peek
@@ -156,7 +164,8 @@ final class IslandView: NSView {
     override func keyDown(with event: NSEvent) {
         // Escape hands the keyboard back rather than reaching the shell.
         if event.keyCode == Keys.Code.escape {
-            panel?.release()
+            pinned = false
+            settle()
             return
         }
 

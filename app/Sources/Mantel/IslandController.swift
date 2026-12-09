@@ -46,6 +46,9 @@ final class IslandController: NSObject, NSApplicationDelegate {
             panel.show(session.screen)
         }
         panel.show(session.screen)
+        panel.onInput = { [weak session] keys in
+            session?.write(keys)
+        }
         self.session = session
     }
 }

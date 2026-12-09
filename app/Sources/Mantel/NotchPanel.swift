@@ -31,8 +31,31 @@ final class NotchPanel: NSPanel {
         settle(on: screen, notch: notch)
     }
 
+    var onInput: ((String) -> Void)? {
+        get { (contentView as? IslandView)?.onInput }
+        set { (contentView as? IslandView)?.onInput = newValue }
+    }
+
     func show(_ contents: Screen) {
         (contentView as? IslandView)?.show(contents)
+    }
+
+    /// Taking the keyboard means taking activation, since only the active app
+    /// owns a key window.
+    func focus() {
+        NSApp.activate(ignoringOtherApps: true)
+        makeKeyAndOrderFront(nil)
+        makeFirstResponder(contentView)
+    }
+
+    func release() {
+        NSApp.deactivate()
+        resignKey()
+    }
+
+    override func resignKey() {
+        super.resignKey()
+        (contentView as? IslandView)?.reach(.resting)
     }
 
     // A borderless panel refuses keys by default, and the console will need them.

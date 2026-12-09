@@ -3,7 +3,8 @@
 use alacritty_terminal::Term;
 use alacritty_terminal::event::VoidListener;
 use alacritty_terminal::grid::{Dimensions, Row, Scroll};
-use alacritty_terminal::index::{Column, Line};
+use alacritty_terminal::index::{Column, Line, Point, Side};
+use alacritty_terminal::selection::{Selection, SelectionType};
 use alacritty_terminal::term::Config;
 use alacritty_terminal::term::cell::{Cell, Flags};
 use alacritty_terminal::vte::ansi::Processor;
@@ -37,6 +38,42 @@ impl TerminalGrid {
 
     pub fn resize(&mut self, size: GridSize) {
         self.term.resize(Cells(size));
+    }
+
+    /// Starts a selection at a cell of the visible screen.
+    pub fn select_from(&mut self, row: u16, column: u16) {
+        self.term.selection = Some(Selection::new(
+            SelectionType::Simple,
+            self.point(row, column),
+            Side::Left,
+        ));
+    }
+
+    /// Drags the open selection out to another cell.
+    pub fn select_to(&mut self, row: u16, column: u16) {
+        let point = self.point(row, column);
+        if let Some(selection) = self.term.selection.as_mut() {
+            selection.update(point, Side::Right);
+        }
+    }
+
+    pub fn clear_selection(&mut self) {
+        self.term.selection = None;
+    }
+
+    pub fn selection(&self) -> Option<String> {
+        self.term
+            .selection_to_string()
+            .filter(|text| !text.is_empty())
+    }
+
+    // Screen rows count from the top of the view, the grid counts from the top
+    // of the viewport, and scrolling back moves one against the other.
+    fn point(&self, row: u16, column: u16) -> Point {
+        Point::new(
+            Line(row as i32 - self.term.grid().display_offset() as i32),
+            Column(column as usize),
+        )
     }
 
     /// Moves the view up the scrollback, positive is back in time.

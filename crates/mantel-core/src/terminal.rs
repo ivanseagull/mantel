@@ -101,6 +101,25 @@ impl Terminal {
         self.session.write(bytes)
     }
 
+    pub fn select_from(&mut self, row: u16, column: u16) {
+        self.grid.select_from(row, column);
+        self.revision += 1;
+    }
+
+    pub fn select_to(&mut self, row: u16, column: u16) {
+        self.grid.select_to(row, column);
+        self.revision += 1;
+    }
+
+    pub fn clear_selection(&mut self) {
+        self.grid.clear_selection();
+        self.revision += 1;
+    }
+
+    pub fn selection(&self) -> Option<String> {
+        self.grid.selection()
+    }
+
     /// Moves the view up the scrollback, positive is back in time.
     pub fn scroll(&mut self, lines: i32) {
         self.grid.scroll(lines);

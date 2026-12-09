@@ -25,7 +25,8 @@ the first launch until the quarantine flag is off:
 - Keeps several sessions in tabs, named after their directory or by hand, and
   brings them back after a restart.
 - Divides a tab into panes, side by side or one above the other, each with a
-  shell of its own that starts where the one it was split from stands.
+  shell of its own that starts where the one it was split from stands. The
+  line between two panes can be dragged.
 - Scrolls back through ten thousand lines of history.
 
 ## Build

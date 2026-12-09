@@ -13,6 +13,7 @@ final class IslandView: NSView {
     private var pinned = false
     private var wheel: CGFloat = 0
     private var coasting = false
+    private var dragFrom: (row: UInt16, column: UInt16)?
     private var reporting = false
     private var settling = false
     private var pointer: Timer?
@@ -25,6 +26,9 @@ final class IslandView: NSView {
     var onInput: ((String) -> Void)?
     var onScroll: ((Int32) -> Void)?
     var onCommand: ((IslandCommand) -> Void)?
+    var onSelect: (((row: UInt16, column: UInt16), (row: UInt16, column: UInt16)) -> Void)?
+    var onClearSelection: (() -> Void)?
+    var onCopy: (() -> Void)?
 
     init(notch: Notch, metrics: ScreenMetrics) {
         self.notch = notch
@@ -205,6 +209,24 @@ final class IslandView: NSView {
         window as? NotchPanel
     }
 
+    override func mouseDown(with event: NSEvent) {
+        guard state == .open else { return }
+
+        dragFrom = screen.cell(at: screen.convert(event.locationInWindow, from: nil))
+        onClearSelection?()
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        guard let from = dragFrom else { return }
+
+        let to = screen.cell(at: screen.convert(event.locationInWindow, from: nil))
+        onSelect?(from, to)
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        dragFrom = nil
+    }
+
     override func scrollWheel(with event: NSEvent) {
         guard state == .open else { return }
 
@@ -263,6 +285,8 @@ final class IslandView: NSView {
         switch event.keyCode {
         case Keys.Code.q:
             NSApp.terminate(nil)
+        case Keys.Code.c:
+            onCopy?()
         case Keys.Code.v:
             paste()
         case Keys.Code.t:

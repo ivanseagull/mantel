@@ -151,6 +151,18 @@ final class IslandController: NSObject, NSApplicationDelegate {
         panel.onScroll = { [weak sessions] lines in
             sessions?.active?.scroll(lines)
         }
+        panel.onSelect = { [weak sessions] from, to in
+            sessions?.active?.select(from: from, to: to)
+        }
+        panel.onClearSelection = { [weak sessions] in
+            sessions?.active?.clearSelection()
+        }
+        panel.onCopy = { [weak sessions] in
+            guard let text = sessions?.active?.selection else { return }
+
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(text, forType: .string)
+        }
         panel.onSelectTab = { [weak sessions] index in
             sessions?.select(index)
         }

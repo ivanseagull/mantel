@@ -133,6 +133,9 @@ final class IslandController: NSObject, NSApplicationDelegate {
         panel.onInput = { [weak session] keys in
             session?.write(keys)
         }
+        panel.onScroll = { [weak session] lines in
+            session?.scroll(lines)
+        }
         self.session = session
     }
 }

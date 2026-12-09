@@ -9,6 +9,8 @@ final class IslandView: NSView {
     private var state: IslandState = .resting
     private var hovering = false
     private var pinned = false
+    private var wheel: CGFloat = 0
+    private var coasting = false
     private var reporting = false
     private var settling = false
     private var pointer: Timer?
@@ -19,6 +21,7 @@ final class IslandView: NSView {
     }
 
     var onInput: ((String) -> Void)?
+    var onScroll: ((Int32) -> Void)?
 
     init(notch: Notch, metrics: ScreenMetrics) {
         self.notch = notch
@@ -161,6 +164,30 @@ final class IslandView: NSView {
         window as? NotchPanel
     }
 
+    override func scrollWheel(with event: NSEvent) {
+        guard state == .open else { return }
+
+        if event.phase == .began {
+            coasting = false
+        }
+        // Momentum keeps arriving after a flick, and it should not drag the
+        // view back up once the person has started typing.
+        if coasting, event.momentumPhase != [] {
+            return
+        }
+
+        // A trackpad reports fractions of a line, so they are collected until
+        // they add up to one.
+        wheel += event.hasPreciseScrollingDeltas
+            ? event.scrollingDeltaY / screen.metrics.lineHeight
+            : event.scrollingDeltaY
+
+        let lines = wheel.rounded(.towardZero)
+        guard lines != 0 else { return }
+        wheel -= lines
+        onScroll?(Int32(lines))
+    }
+
     override func rightMouseDown(with event: NSEvent) {
         NSMenu.popUpContextMenu(IslandMenu.make(), with: event, for: self)
     }
@@ -179,6 +206,9 @@ final class IslandView: NSView {
         }
 
         guard let sequence = Keys.sequence(for: event) else { return }
+
+        coasting = true
+        wheel = 0
         onInput?(sequence)
     }
 

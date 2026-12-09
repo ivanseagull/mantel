@@ -42,6 +42,11 @@ final class NotchPanel: NSPanel {
         set { (contentView as? IslandView)?.onInput = newValue }
     }
 
+    var onScroll: ((Int32) -> Void)? {
+        get { (contentView as? IslandView)?.onScroll }
+        set { (contentView as? IslandView)?.onScroll = newValue }
+    }
+
     func show(_ contents: Screen) {
         (contentView as? IslandView)?.show(contents)
     }

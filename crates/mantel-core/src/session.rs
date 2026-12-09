@@ -36,13 +36,18 @@ pub struct PtySession {
 impl PtySession {
     /// Starts the user's login shell, the way a terminal emulator would.
     pub fn spawn(size: GridSize) -> Result<Self, SessionError> {
-        Self::spawn_with(size, &[])
+        Self::spawn_with(size, &[], None)
     }
 
     /// The same shell with extra environment, which is how shell integration
-    /// gets in without typing anything into the session.
-    pub fn spawn_with(size: GridSize, env: &[(String, String)]) -> Result<Self, SessionError> {
-        let mut command = login_shell();
+    /// gets in without typing anything into the session, and with a directory
+    /// to start in, so getting there is not typed either.
+    pub fn spawn_with(
+        size: GridSize,
+        env: &[(String, String)],
+        directory: Option<&str>,
+    ) -> Result<Self, SessionError> {
+        let mut command = login_shell(directory);
         for (name, value) in env {
             command.env(name, value);
         }
@@ -139,7 +144,7 @@ impl Drop for PtySession {
     }
 }
 
-fn login_shell() -> CommandBuilder {
+fn login_shell(directory: Option<&str>) -> CommandBuilder {
     let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".to_owned());
     let mut command = CommandBuilder::new(shell);
     command.arg("-l");
@@ -148,8 +153,14 @@ fn login_shell() -> CommandBuilder {
     command.env("COLORTERM", "truecolor");
     command.env("TERM_PROGRAM", "Mantel");
     command.env("TERM_PROGRAM_VERSION", env!("CARGO_PKG_VERSION"));
-    if let Some(home) = std::env::var_os("HOME") {
-        command.cwd(home);
+    match directory {
+        Some(directory) => command.cwd(directory),
+        // A shell with nowhere to be starts at home, like every other one.
+        None => {
+            if let Some(home) = std::env::var_os("HOME") {
+                command.cwd(home);
+            }
+        }
     }
     command
 }
@@ -223,6 +234,26 @@ mod tests {
         session.resize(bigger).expect("the pty resizes");
 
         assert_eq!(session.size(), bigger);
+    }
+
+    #[test]
+    fn a_shell_starts_in_the_directory_it_was_given() {
+        let command = login_shell(Some("/usr/local"));
+
+        assert_eq!(
+            command.get_cwd().map(|cwd| cwd.to_string_lossy().into_owned()),
+            Some("/usr/local".to_owned())
+        );
+    }
+
+    #[test]
+    fn a_shell_without_one_starts_at_home() {
+        let command = login_shell(None);
+
+        assert_eq!(
+            command.get_cwd().map(|cwd| cwd.to_string_lossy().into_owned()),
+            std::env::var("HOME").ok()
+        );
     }
 
     #[test]

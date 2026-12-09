@@ -87,10 +87,12 @@ impl Terminal {
         columns: u16,
         rows: u16,
         environment: HashMap<String, String>,
+        directory: Option<String>,
     ) -> Result<Self, TerminalError> {
         let size = GridSize::new(columns, rows).ok_or(TerminalError::EmptySize)?;
         let env: Vec<_> = environment.into_iter().collect();
-        let terminal = CoreTerminal::open_with(size, &env).map_err(shell_error)?;
+        let terminal =
+            CoreTerminal::open_with(size, &env, directory.as_deref()).map_err(shell_error)?;
 
         Ok(Self {
             inner: Mutex::new(terminal),

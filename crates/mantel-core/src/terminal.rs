@@ -19,11 +19,18 @@ pub struct Terminal {
 
 impl Terminal {
     pub fn open(size: GridSize) -> Result<Self, SessionError> {
-        Self::open_with(size, &[])
+        Self::open_with(size, &[], None)
     }
 
-    pub fn open_with(size: GridSize, env: &[(String, String)]) -> Result<Self, SessionError> {
-        Ok(Self::around(PtySession::spawn_with(size, env)?, size))
+    pub fn open_with(
+        size: GridSize,
+        env: &[(String, String)],
+        directory: Option<&str>,
+    ) -> Result<Self, SessionError> {
+        Ok(Self::around(
+            PtySession::spawn_with(size, env, directory)?,
+            size,
+        ))
     }
 
     pub fn open_command(command: CommandBuilder, size: GridSize) -> Result<Self, SessionError> {

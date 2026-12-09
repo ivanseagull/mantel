@@ -54,6 +54,10 @@ final class NotchPanel: NSPanel {
         (contentView as? IslandView)?.report(reporting)
     }
 
+    func toggle() {
+        (contentView as? IslandView)?.toggle()
+    }
+
     /// Taking the keyboard means taking activation, since only the active app
     /// owns a key window.
     func focus() {

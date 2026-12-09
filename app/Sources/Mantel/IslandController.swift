@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 
 /// Keeps the island glued to the notch, through every screen change.
 @MainActor
@@ -7,12 +8,22 @@ final class IslandController: NSObject, NSApplicationDelegate {
     private var session: TerminalSession?
     private var pill = Pill()
     private var statusItem: NSStatusItem?
+    private var hotkey: Hotkey?
     private var ticker: Timer?
     private var fade: Task<Void, Never>?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         place()
         addStatusItem()
+
+        // Command shift return, close enough to a terminal shortcut and far
+        // enough from anything else.
+        hotkey = Hotkey(
+            keyCode: UInt32(kVK_Return),
+            modifiers: UInt32(cmdKey | shiftKey)
+        ) { [weak self] in
+            Task { @MainActor in self?.panel?.toggle() }
+        }
 
         // Plugging in a display, changing resolution or opening the lid all
         // move the notch out from under the panel.

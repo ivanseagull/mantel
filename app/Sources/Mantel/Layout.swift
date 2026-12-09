@@ -8,6 +8,14 @@ enum Axis {
     case down
 }
 
+/// Where the keyboard goes when it is sent out of the pane it is in.
+enum Direction {
+    case left
+    case right
+    case up
+    case down
+}
+
 /// The panes of one tab: a single shell, or two layouts sharing the room.
 indirect enum Layout {
     case pane(TerminalSession)

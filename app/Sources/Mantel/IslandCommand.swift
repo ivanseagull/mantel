@@ -3,4 +3,6 @@ enum IslandCommand {
     case openSession
     case closeSession
     case selectSession(Int)
+    case split(Axis)
+    case focusPane(Direction)
 }

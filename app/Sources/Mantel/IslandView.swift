@@ -11,6 +11,7 @@ final class IslandView: NSView {
     private var reporting = false
     private var settling = false
     private var pointer: Timer?
+    private var shortcuts: Any?
 
     var notch: Notch {
         didSet { apply(state, animated: false) }
@@ -112,6 +113,15 @@ final class IslandView: NSView {
         pointer?.invalidate()
         guard window != nil else { return }
 
+        // Command combinations are handed to the active app, and hovering
+        // does not make this one active, so they are caught before AppKit
+        // gets to sort them out.
+        if shortcuts == nil {
+            shortcuts = NSEvent.addLocalMonitorForEvents(matching: [.keyDown]) { [weak self] event in
+                self?.shortcut(event) == true ? nil : event
+            }
+        }
+
         // The menu bar swallows mouse events near the top of the screen, so
         // the pointer is asked where it is instead of waiting to be told.
         pointer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in
@@ -139,15 +149,47 @@ final class IslandView: NSView {
         window as? NotchPanel
     }
 
+    override func rightMouseDown(with event: NSEvent) {
+        NSMenu.popUpContextMenu(IslandMenu.make(), with: event, for: self)
+    }
+
     override func keyDown(with event: NSEvent) {
         // Escape hands the keyboard back rather than reaching the shell.
-        if event.keyCode == 53 {
+        if event.keyCode == Keys.Code.escape {
             panel?.release()
+            return
+        }
+
+        // Command belongs to the app, and arrives through key equivalents.
+        if event.modifierFlags.contains(.command) {
             return
         }
 
         guard let sequence = Keys.sequence(for: event) else { return }
         onInput?(sequence)
+    }
+
+    private func shortcut(_ event: NSEvent) -> Bool {
+        guard state == .open, event.modifierFlags.contains(.command) else { return false }
+
+        switch event.keyCode {
+        case Keys.Code.q:
+            NSApp.terminate(nil)
+            return true
+        case Keys.Code.v:
+            paste()
+            return true
+        default:
+            return false
+        }
+    }
+
+    private func paste() {
+        guard let text = NSPasteboard.general.string(forType: .string) else { return }
+
+        // A shell reads a carriage return as the enter key, a newline as a
+        // line of its own.
+        onInput?(text.replacingOccurrences(of: "\n", with: "\r"))
     }
 
     private func apply(_ state: IslandState, animated: Bool) {
